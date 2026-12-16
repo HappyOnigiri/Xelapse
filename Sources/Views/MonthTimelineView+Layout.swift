@@ -290,18 +290,3 @@ struct HatchPattern: Shape {
         return path
     }
 }
-
-// MARK: - カーソル
-
-extension View {
-    /// ホバー中だけ指定の NSCursor を表示する（離脱時に元へ戻す）。
-    func pointerCursor(_ cursor: NSCursor) -> some View {
-        onHover { inside in
-            if inside {
-                cursor.push()
-            } else {
-                NSCursor.pop()
-            }
-        }
-    }
-}
