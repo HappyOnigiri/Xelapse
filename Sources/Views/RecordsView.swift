@@ -16,7 +16,6 @@ struct RecordsView: View {
     /// プロジェクト絞り込み（nil＝すべて）。リスト・タイムライン共通。
     @State private var selectedProjectID: UUID?
     @State var editorTarget: EditorTarget?
-    @State private var popoverLog: TimeLog?
 
     init(selectedMonth: Date = ScreenshotSampleData.initialMonth(fallback: RecordsView.currentMonthStart)) {
         _selectedMonth = State(initialValue: selectedMonth)
@@ -249,7 +248,6 @@ struct RecordsView: View {
             month: selectedMonth, logs: monthLogs, projects: projects,
             activeSessions: monthActiveSessions,
             pointsPerHour: $timelineZoom,
-            popoverLog: $popoverLog,
             onAddLog: { project, start, end in
                 TimeLogEditing.add(project: project, start: start, end: end, in: context)
             }

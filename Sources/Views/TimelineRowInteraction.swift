@@ -8,7 +8,7 @@ struct TimelineRowInteraction: NSViewRepresentable {
         let frame: CGRect
         let resizeEdge: CGFloat
         let help: String
-        let edit: (() -> Void)?
+        let edit: ((NSPopover) -> NSViewController)?
         let drag: (CGPoint, CGSize) -> Void
         let endDrag: () -> Void
         let delete: () -> Void
@@ -38,12 +38,19 @@ struct TimelineRowInteraction: NSViewRepresentable {
         let geometryChanged = view.interaction?.blocks.map(\.frame) != blocks.map(\.frame)
         let helpChanged = view.interaction?.blocks.map(\.help) != blocks.map(\.help)
         view.interaction = self
+        view.closeEditorIfAnchorChanged()
         if geometryChanged || helpChanged { view.updateToolTips() }
         if geometryChanged { view.window?.invalidateCursorRects(for: view) }
     }
 
+    static func dismantleNSView(_ view: MouseView, coordinator: ()) {
+        view.editorPopover?.close()
+    }
+
     final class MouseView: NSView, NSViewToolTipOwner {
         var interaction: TimelineRowInteraction?
+        var editorPopover: NSPopover?
+        private var editorBlock: (id: UUID, frame: CGRect)?
         private var press: Press?
         private var didDrag = false
 
@@ -53,6 +60,14 @@ struct TimelineRowInteraction: NSViewRepresentable {
 
         private func block(at point: CGPoint) -> Block? {
             interaction?.blocks.last { $0.frame.contains(point) }
+        }
+
+        func closeEditorIfAnchorChanged() {
+            guard let editorBlock, editorPopover?.isShown == true else { return }
+            let currentBlock = interaction?.blocks.first { $0.id == editorBlock.id }
+            if currentBlock?.frame != editorBlock.frame || currentBlock?.edit == nil {
+                editorPopover?.close()
+            }
         }
 
         func updateToolTips() {
@@ -108,9 +123,23 @@ struct TimelineRowInteraction: NSViewRepresentable {
             self.press = nil
             if didDrag {
                 press.block.endDrag()
-            } else if block(at: convert(event.locationInWindow, from: nil))?.id == press.block.id {
-                press.block.edit?()
+                return
             }
+            let point = convert(event.locationInWindow, from: nil)
+            guard window != nil, let block = block(at: point), block.id == press.block.id,
+                  let edit = block.edit else { return }
+            let popover = editorPopover ?? NSPopover()
+            popover.close()
+            popover.behavior = .transient
+            let controller = edit(popover)
+            popover.contentViewController = controller
+            popover.contentSize = controller.view.fittingSize
+            editorPopover = popover
+            editorBlock = (block.id, block.frame)
+
+            // クリックの X とブロックの下端を、ヒット判定と同じ行の座標で渡す。
+            let anchor = CGRect(x: point.x - 0.5, y: block.frame.maxY - 1, width: 1, height: 1)
+            popover.show(relativeTo: anchor, of: self, preferredEdge: .maxY)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
