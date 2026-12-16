@@ -185,6 +185,7 @@ struct MonthTimelineView: View {
         // ドラッグ中のブロックを含む行は、はみ出しても他行の上に描くため最前面へ。
         let isDraggingRow = row.items.contains { $0.log.id == dragLogID }
         let isToday = Calendar.current.isDateInToday(row.day)
+        let blocks = row.items.map { positionedBlock($0, day: row.day) }
         return HStack(alignment: .top, spacing: 0) {
             Text(MonthTimelineView.dayLabel(for: row.day, locale: locale))
                 .font(.callout)
@@ -192,9 +193,8 @@ struct MonthTimelineView: View {
                 .frame(width: dayGutter, height: laneHeight, alignment: .leading)
 
             TimelineTrackLayout(size: CGSize(width: trackWidth, height: rowHeight)) {
-                hourSegments(row: row, rowHeight: rowHeight)
-                ForEach(row.items, id: \.log.id) { item in
-                    block(for: item, day: row.day)
+                ForEach(blocks, id: \.item.log.id) { block in
+                    blockView(block)
                 }
             }
             .background(alignment: .topLeading) {
@@ -209,6 +209,7 @@ struct MonthTimelineView: View {
                     nowMarker(height: rowHeight)
                 }
             }
+            .overlay { rowInteraction(blocks, day: row.day) }
         }
         .zIndex(isDraggingRow ? 1 : 0)
     }
@@ -227,8 +228,15 @@ struct MonthTimelineView: View {
 // MARK: - ブロック描画
 
 extension MonthTimelineView {
-    @ViewBuilder
-    func block(for item: LaidOut, day: Date) -> some View {
+    private struct PositionedBlock {
+        let item: LaidOut
+        let start: Date
+        let end: Date
+        let frame: CGRect
+        let isDragging: Bool
+    }
+
+    private func positionedBlock(_ item: LaidOut, day: Date) -> PositionedBlock {
         let log = item.log
         let isDragging = dragLogID == log.id
         let start = isDragging ? dragStart : log.startDate
@@ -239,17 +247,22 @@ extension MonthTimelineView {
         let width = max(minBlockWidth, CGFloat(end.timeIntervalSince(start) / 3600) * pointsPerHour)
         let baseOffsetY = CGFloat(item.lane) * laneHeight
         let offsetY = (isDragging && dragMode == .move) ? baseOffsetY + rowYDelta(for: day) : baseOffsetY
+        let frame = CGRect(x: offsetX, y: offsetY, width: width, height: laneHeight - laneGap)
+        return PositionedBlock(item: item, start: start, end: end, frame: frame, isDragging: isDragging)
+    }
 
-        let content = blockContent(log: log, width: width)
-            .frame(width: width, height: laneHeight - laneGap, alignment: .leading)
+    private func blockView(_ block: PositionedBlock) -> some View {
+        let log = block.item.log
+        let content = blockContent(log: log, width: block.frame.width)
+            .frame(width: block.frame.width, height: block.frame.height, alignment: .leading)
 
-        Group {
+        return Group {
             if log.isRunning {
-                content.help(blockHelp(log: log, start: start, end: end))
+                content
             } else {
                 content
                     .overlay(alignment: .topLeading) {
-                        dragSnapOverlay(isDragging: isDragging, blockX: offsetX)
+                        dragSnapOverlay(isDragging: block.isDragging, blockX: block.frame.minX)
                     }
                     .blockPopover(
                         isPresented: Binding(
@@ -263,24 +276,43 @@ extension MonthTimelineView {
                         },
                         onDelete: { TimeLogEditing.delete($0, in: context) }
                     )
-                    .overlay {
-                        TimelineBlockInteraction(
-                            dragThreshold: dragThreshold,
-                            resizeEdge: Self.resizeEdgeInset(blockWidth: width, edgeWidth: resizeEdgeWidth),
-                            help: blockHelp(log: log, start: start, end: end),
-                            deleteTitle: L10n.string("削除", locale: locale),
-                            onClick: { popoverLog = log },
-                            onDrag: { origin, translation in
-                                updateBlockDrag(item, day: day, width: width, origin: origin, translation: translation)
-                            },
-                            onDragEnd: { commitDrag(for: log) },
-                            onDelete: { TimeLogEditing.delete(log, in: context) }
-                        )
-                    }
             }
         }
-        .layoutValue(key: TimelineTrackLayout.Origin.self, value: CGPoint(x: offsetX, y: offsetY))
-        .zIndex(isDragging ? 2 : 1)
+        .layoutValue(key: TimelineTrackLayout.Origin.self, value: block.frame.origin)
+        .zIndex(block.isDragging ? 1 : 0)
+    }
+
+    private func rowInteraction(_ blocks: [PositionedBlock], day: Date) -> TimelineRowInteraction {
+        TimelineRowInteraction(
+            blocks: blocks.map { block in
+                let log = block.item.log
+                let width = block.frame.width
+                return TimelineRowInteraction.Block(
+                    id: log.id,
+                    frame: block.frame,
+                    resizeEdge: Self.resizeEdgeInset(blockWidth: width, edgeWidth: resizeEdgeWidth),
+                    help: blockHelp(log: log, start: block.start, end: block.end),
+                    edit: log.isRunning ? nil : { popoverLog = log },
+                    drag: { origin, translation in
+                        updateBlockDrag(block.item, day: day, width: width, origin: origin, translation: translation)
+                    },
+                    endDrag: { commitDrag(for: log) },
+                    delete: { TimeLogEditing.delete(log, in: context) }
+                )
+            },
+            dragThreshold: dragThreshold,
+            deleteTitle: L10n.string("削除", locale: locale),
+            addTitle: L10n.string("追加", locale: locale),
+            projects: projects.map { project in
+                TimelineRowInteraction.ProjectOption(title: project.name, color: NSColor(project.color)) { offsetX in
+                    let hour = rangeStartHour + Int(offsetX / pointsPerHour)
+                    guard hour < rangeEndHour,
+                          let start = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: day)
+                    else { return }
+                    onAddLog(project, start, start.addingTimeInterval(3600))
+                }
+            }
+        )
     }
 
     @ViewBuilder

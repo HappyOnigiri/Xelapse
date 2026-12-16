@@ -43,17 +43,16 @@ struct MonthTimelineInteractionTests {
             x: horizontal + pointsPerHour / 2,
             y: host.bounds.height - vertical - (content.laneHeight - content.laneGap) / 2
         )
-        let receiver = try #require(host.hitTest(point) as? TimelineBlockInteraction.MouseView)
+        let receiver = try #require(host.hitTest(point) as? TimelineRowInteraction.MouseView)
         let down = try mouseEvent(.leftMouseDown, at: point, in: window)
         receiver.mouseDown(with: down)
         receiver.mouseUp(with: try mouseEvent(.leftMouseUp, at: point, in: window))
         #expect(clicked?.id == log.id)
 
-        let rightClick = try mouseEvent(.rightMouseDown, at: point, in: window)
-        #expect(receiver.menu(for: rightClick)?.items.map(\.title) == [L10n.string("削除", locale: .current)])
-
+        try expectMenu([L10n.string("削除", locale: .current)], at: point, from: receiver, in: window)
         let blankPoint = CGPoint(x: horizontal + 2 * pointsPerHour, y: point.y)
-        #expect(!(host.hitTest(blankPoint) is TimelineBlockInteraction.MouseView))
+        #expect(host.hitTest(blankPoint) === receiver)
+        try expectMenu([L10n.string("追加", locale: .current), project.name], at: blankPoint, from: receiver, in: window)
 
         let destination = CGPoint(x: point.x + pointsPerHour, y: point.y - content.laneHeight - content.rowSpacing)
         clicked = nil
@@ -64,8 +63,15 @@ struct MonthTimelineInteractionTests {
         #expect(clicked == nil)
     }
 
+    private func expectMenu(
+        _ labels: [String], at point: CGPoint, from receiver: TimelineRowInteraction.MouseView, in window: NSWindow
+    ) throws {
+        let click = try mouseEvent(.rightMouseDown, at: point, in: window)
+        #expect(receiver.menu(for: click)?.items.map(\.title) == labels)
+    }
+
     private func drag(
-        _ receiver: TimelineBlockInteraction.MouseView, from down: NSEvent, to destination: CGPoint, in window: NSWindow
+        _ receiver: TimelineRowInteraction.MouseView, from down: NSEvent, to destination: CGPoint, in window: NSWindow
     ) throws {
         receiver.mouseDown(with: down)
         receiver.mouseDragged(with: try mouseEvent(.leftMouseDragged, at: destination, in: window))
