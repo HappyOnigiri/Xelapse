@@ -7,8 +7,8 @@ struct TimeLogPopoverEditor: View {
     let projects: [Project]
     let onSave: (Project, Date, Date, [String]) -> Void
     let onDelete: (TimeLog) -> Void
+    let onDismiss: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \TimeLog.startDate) private var allLogs: [TimeLog]
     @Query(sort: \WorkNote.text) private var workNotes: [WorkNote]
     @State private var selectedProjectID: UUID?
@@ -19,11 +19,13 @@ struct TimeLogPopoverEditor: View {
 
     init(log: TimeLog, projects: [Project],
          onSave: @escaping (Project, Date, Date, [String]) -> Void,
-         onDelete: @escaping (TimeLog) -> Void) {
+         onDelete: @escaping (TimeLog) -> Void,
+         onDismiss: @escaping () -> Void) {
         self.log = log
         self.projects = projects
         self.onSave = onSave
         self.onDelete = onDelete
+        self.onDismiss = onDismiss
         _selectedProjectID = State(initialValue: log.project?.id)
         _startDate = State(initialValue: log.startDate)
         _endDate = State(initialValue: log.endDate ?? log.startDate.addingTimeInterval(3600))
@@ -67,7 +69,7 @@ struct TimeLogPopoverEditor: View {
 
             HStack {
                 Button("削除", role: .destructive) {
-                    dismiss()
+                    onDismiss()
                     onDelete(log)
                 }
                 .pointingHandCursor()
@@ -76,7 +78,7 @@ struct TimeLogPopoverEditor: View {
                     if let project = projects.first(where: { $0.id == selectedProjectID }) {
                         onSave(project, startDate, endDate, notes)
                     }
-                    dismiss()
+                    onDismiss()
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)

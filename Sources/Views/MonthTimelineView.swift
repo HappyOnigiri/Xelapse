@@ -17,14 +17,12 @@ struct MonthTimelineView: View {
     let logs: [TimeLog]
     let projects: [Project]
     let activeSessions: [ActiveSession]
-    @Binding var popoverLog: TimeLog?
     let onAddLog: (Project, Date, Date) -> Void
 
     init(
         month: Date, logs: [TimeLog], projects: [Project],
         activeSessions: [ActiveSession],
         pointsPerHour: Binding<CGFloat>,
-        popoverLog: Binding<TimeLog?>,
         onAddLog: @escaping (Project, Date, Date) -> Void
     ) {
         self.month = month
@@ -32,7 +30,6 @@ struct MonthTimelineView: View {
         self.projects = projects
         self.activeSessions = activeSessions
         self._pointsPerHour = pointsPerHour
-        self._popoverLog = popoverLog
         self.onAddLog = onAddLog
     }
 
@@ -186,7 +183,6 @@ struct MonthTimelineView: View {
         let isDraggingRow = row.items.contains { $0.log.id == dragLogID }
         let isToday = Calendar.current.isDateInToday(row.day)
         let blocks = row.items.map { positionedBlock($0, day: row.day) }
-        let editorBlock = blocks.first { $0.item.log.id == popoverLog?.id }
         return HStack(alignment: .top, spacing: 0) {
             Text(MonthTimelineView.dayLabel(for: row.day, locale: locale))
                 .font(.callout)
@@ -211,15 +207,6 @@ struct MonthTimelineView: View {
                 }
             }
             .overlay { rowInteraction(blocks, day: row.day) }
-            .popover(
-                item: Binding(
-                    get: { editorBlock?.item.log },
-                    set: { if $0 == nil && popoverLog?.id == editorBlock?.item.log.id { popoverLog = nil } }
-                ),
-                attachmentAnchor: .rect(.rect(editorBlock?.frame ?? .zero)),
-                arrowEdge: .bottom,
-                content: popoverEditor
-            )
         }
         .zIndex(isDraggingRow ? 1 : 0)
     }
@@ -271,14 +258,24 @@ extension MonthTimelineView {
             .zIndex(block.isDragging ? 1 : 0)
     }
 
-    private func popoverEditor(_ log: TimeLog) -> some View {
-        TimeLogPopoverEditor(
+    private func popoverEditor(_ log: TimeLog, in popover: NSPopover) -> NSViewController {
+        let editor = TimeLogPopoverEditor(
             log: log, projects: projects,
             onSave: { proj, newStart, newEnd, newNotes in
                 TimeLogEditing.update(log, project: proj, start: newStart, end: newEnd, notes: newNotes, in: context)
             },
-            onDelete: { TimeLogEditing.delete($0, in: context) }
+            onDelete: { TimeLogEditing.delete($0, in: context) },
+            onDismiss: { [weak popover] in popover?.close() }
         )
+        .modelContext(context)
+        .environment(\.locale, locale)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self, of: \.size) { [weak popover] size in
+            if let popover, size.height > 0, popover.contentSize != size {
+                popover.contentSize = size
+            }
+        }
+        return NSHostingController(rootView: editor)
     }
 
     private func rowInteraction(_ blocks: [PositionedBlock], day: Date) -> TimelineRowInteraction {
@@ -291,7 +288,7 @@ extension MonthTimelineView {
                     frame: block.frame,
                     resizeEdge: Self.resizeEdgeInset(blockWidth: width, edgeWidth: resizeEdgeWidth),
                     help: blockHelp(log: log, start: block.start, end: block.end),
-                    edit: log.isRunning ? nil : { popoverLog = log },
+                    edit: log.isRunning ? nil : { popover in popoverEditor(log, in: popover) },
                     drag: { origin, translation in
                         updateBlockDrag(block.item, day: day, width: width, origin: origin, translation: translation)
                     },
