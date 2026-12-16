@@ -21,5 +21,6 @@ struct MainWindowView: View {
                 .tag(MainTab.settings)
         }
         .frame(minWidth: 680, minHeight: 520)
+        .background { MainTabCursor().frame(width: 0, height: 0) }
     }
 }

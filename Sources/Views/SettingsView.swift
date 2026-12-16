@@ -116,9 +116,11 @@ struct SettingsView: View {
                         Text(language.displayName(locale: locale)).tag(language)
                     }
                 }
+                .pointingHandCursor()
             }
             Section("アイドル検知") {
                 Toggle("離席判定を有効にする", isOn: $idleDetectionEnabled)
+                    .pointingHandCursor()
                 HStack {
                     Text("離席と判定するまでの時間")
                     Spacer()
@@ -133,20 +135,24 @@ struct SettingsView: View {
                         EmptyView()
                     }
                     .labelsHidden()
+                    .pointingHandCursor()
                 }
                 .disabled(!idleDetectionEnabled)
                 Text("入力がこの時間ない場合、稼働中のすべてのタイマーを自動停止します。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("自動停止時にモーダルを表示する", isOn: $idleAlertEnabled)
+                    .pointingHandCursor()
                     .disabled(!idleDetectionEnabled)
             }
             Section("計測") {
                 Toggle("複数プロジェクトの同時測定を許可する", isOn: $allowConcurrentTracking)
+                    .pointingHandCursor()
                 Text("オフにすると、あるプロジェクトを開始したとき他の計測は自動停止します。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("計測停止時に作業内容の入力を促す", isOn: $promptForWorkNoteOnStop)
+                    .pointingHandCursor()
                 Text("計測を停止したとき、またはアイドルで自動停止したときに作業内容を入力するダイアログを表示します。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -158,16 +164,19 @@ struct SettingsView: View {
                     Text("15 分").tag(15)
                     Text("30 分").tag(30)
                 }
+                .pointingHandCursor()
                 Text("タイムラインでブロックを移動・リサイズしたときの時刻の丸め幅です。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("作業内容が未入力のブロックを目立たせる", isOn: $dimBlocksWithoutNotes)
+                    .pointingHandCursor()
             }
             Section("起動") {
                 Toggle("Mac 起動時に自動的に開く", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
                         updateLaunchAtLogin(newValue)
                     }
+                    .pointingHandCursor()
                 if let launchAtLoginError {
                     Text(launchAtLoginError)
                         .font(.caption)
@@ -177,7 +186,9 @@ struct SettingsView: View {
             Section("データ") {
                 HStack {
                     Button("バックアップを書き出す") { exportBackup() }
+                        .pointingHandCursor()
                     Button("バックアップから復元…") { showingRestoreConfirmation = true }
+                        .pointingHandCursor()
                 }
                 Text("プロジェクト・記録・作業内容・設定をまとめて 1 つのファイルに保存し、そこから復元します。")
                     .font(.caption)

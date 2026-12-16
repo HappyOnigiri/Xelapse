@@ -38,6 +38,7 @@ struct TimeLogPopoverEditor: View {
                 }
             }
             .labelsHidden()
+            .pointingHandCursor()
 
             HStack(spacing: 6) {
                 TimeInputField(date: $startDate, referenceDate: startDate)
@@ -69,6 +70,7 @@ struct TimeLogPopoverEditor: View {
                     dismiss()
                     onDelete(log)
                 }
+                .pointingHandCursor()
                 Spacer()
                 Button("保存") {
                     if let project = projects.first(where: { $0.id == selectedProjectID }) {
@@ -78,31 +80,12 @@ struct TimeLogPopoverEditor: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
+                .pointingHandCursor()
                 .disabled(selectedProjectID == nil)
             }
         }
         .padding(16)
         .frame(width: 300)
         .onAppear { startFocused = true }
-    }
-}
-
-extension View {
-    // swiftlint:disable:next function_parameter_count
-    func blockPopover(
-        isPresented: Binding<Bool>,
-        anchorRect: CGRect,
-        log: TimeLog, projects: [Project],
-        onSave: @escaping (Project, Date, Date, [String]) -> Void,
-        onDelete: @escaping (TimeLog) -> Void
-    ) -> some View {
-        popover(isPresented: isPresented,
-                attachmentAnchor: .rect(.rect(anchorRect)),
-                arrowEdge: .bottom) {
-            TimeLogPopoverEditor(
-                log: log, projects: projects,
-                onSave: onSave, onDelete: onDelete
-            )
-        }
     }
 }

@@ -32,6 +32,7 @@ struct WorkNotePromptView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .controlSize(.large)
+                .pointingHandCursor()
 
                 Button("保存") {
                     engine.saveWorkNotes(notes)
@@ -39,6 +40,7 @@ struct WorkNotePromptView: View {
                 .keyboardShortcut(.defaultAction)
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
+                .pointingHandCursor()
             }
             .padding(.top, 4)
         }

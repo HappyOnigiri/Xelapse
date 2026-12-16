@@ -9,7 +9,7 @@ import SwiftUI
 /// - ブロック中央の横ドラッグ: 開始・終了を一緒に移動。
 /// - ブロック左右端の横ドラッグ: 開始/終了のみリサイズ。端の判定幅は最大 8pt で、
 ///   狭いブロックでは「開始端・中央・終了端」の 3 等分まで縮めて必ずリサイズできるようにする。
-/// - タップ（移動量ほぼゼロ）: 編集シートを開く。
+/// - タップ: 編集ポップオーバーを開く。
 /// - 計測中（`endDate == nil`）のログは読み取り専用（移動・リサイズ・タップすべて無効）。
 struct MonthTimelineView: View {
     /// 表示対象の月（その月の 1 日 0:00）。当月の全日を行として描画するために使う。
@@ -70,8 +70,8 @@ struct MonthTimelineView: View {
     let minBlockWidth: CGFloat = 18
     /// 左右端のリサイズ判定に使う幅（pt）の上限。狭いブロックではブロック幅の 1/3 まで縮む。
     let resizeEdgeWidth: CGFloat = 8
-    /// タップ（編集）とみなす最大移動量（pt）。
-    let tapSlop: CGFloat = 4
+    /// ドラッグとみなす最小移動量（pt）。
+    let dragThreshold: CGFloat = 4
     /// 確定時のスナップ単位（分）。
     @AppStorage(AppSettingsKey.timelineSnapMinutes)
     var snapMinutes: Int = AppSettingsDefault.timelineSnapMinutes
@@ -90,19 +90,16 @@ struct MonthTimelineView: View {
     @State var dragStart: Date = .distantPast
     @State var dragEnd: Date = .distantPast
     @State var dragDayDelta: Int = 0
-    @State var dragDidMove: Bool = false
 
     enum DragMode {
         case move, resizeStart, resizeEnd
     }
 
-    /// ブロック内クリック位置・縦方向の日付行判定に使う、コンテンツ全体の名前付き座標空間。
-    static let contentSpace = "MonthTimelineContent"
     /// ヘッダ（時刻目盛り）の高さ。縦方向の行 Y 算出に使う。
     let headerHeight: CGFloat = 14
     /// VStack の行間。縦方向の行 Y 算出に使う（body の spacing と一致させる）。
     let rowSpacing: CGFloat = 10
-    /// コンテンツ外周の余白。座標空間は padding を含むため、ブロック内 X 算出時に差し引く。
+    /// コンテンツ外周の余白。
     let contentPadding: CGFloat = 12
 
     private let nowTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
@@ -119,7 +116,6 @@ struct MonthTimelineView: View {
                 }
             }
             .padding(contentPadding)
-            .coordinateSpace(name: MonthTimelineView.contentSpace)
         }
         .simultaneousGesture(
             MagnifyGesture()
@@ -189,24 +185,41 @@ struct MonthTimelineView: View {
         // ドラッグ中のブロックを含む行は、はみ出しても他行の上に描くため最前面へ。
         let isDraggingRow = row.items.contains { $0.log.id == dragLogID }
         let isToday = Calendar.current.isDateInToday(row.day)
+        let blocks = row.items.map { positionedBlock($0, day: row.day) }
+        let editorBlock = blocks.first { $0.item.log.id == popoverLog?.id }
         return HStack(alignment: .top, spacing: 0) {
             Text(MonthTimelineView.dayLabel(for: row.day, locale: locale))
                 .font(.callout)
                 .fontWeight(isToday ? .bold : .regular)
                 .frame(width: dayGutter, height: laneHeight, alignment: .leading)
 
-            ZStack(alignment: .topLeading) {
-                activeBackground(for: row.day, height: rowHeight)
-                gridlines(height: rowHeight)
-                hourSegments(row: row, rowHeight: rowHeight)
-                ForEach(row.items, id: \.log.id) { item in
-                    block(for: item, day: row.day)
+            TimelineTrackLayout(size: CGSize(width: trackWidth, height: rowHeight)) {
+                ForEach(blocks, id: \.item.log.id) { block in
+                    blockView(block)
                 }
+            }
+            .background(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    activeBackground(for: row.day, height: rowHeight)
+                    gridlines(height: rowHeight)
+                }
+                .allowsHitTesting(false)
+            }
+            .overlay(alignment: .topLeading) {
                 if isToday {
                     nowMarker(height: rowHeight)
                 }
             }
-            .frame(width: trackWidth, height: rowHeight, alignment: .topLeading)
+            .overlay { rowInteraction(blocks, day: row.day) }
+            .popover(
+                item: Binding(
+                    get: { editorBlock?.item.log },
+                    set: { if $0 == nil && popoverLog?.id == editorBlock?.item.log.id { popoverLog = nil } }
+                ),
+                attachmentAnchor: .rect(.rect(editorBlock?.frame ?? .zero)),
+                arrowEdge: .bottom,
+                content: popoverEditor
+            )
         }
         .zIndex(isDraggingRow ? 1 : 0)
     }
@@ -225,8 +238,15 @@ struct MonthTimelineView: View {
 // MARK: - ブロック描画
 
 extension MonthTimelineView {
-    @ViewBuilder
-    func block(for item: LaidOut, day: Date) -> some View {
+    private struct PositionedBlock {
+        let item: LaidOut
+        let start: Date
+        let end: Date
+        let frame: CGRect
+        let isDragging: Bool
+    }
+
+    private func positionedBlock(_ item: LaidOut, day: Date) -> PositionedBlock {
         let log = item.log
         let isDragging = dragLogID == log.id
         let start = isDragging ? dragStart : log.startDate
@@ -237,46 +257,61 @@ extension MonthTimelineView {
         let width = max(minBlockWidth, CGFloat(end.timeIntervalSince(start) / 3600) * pointsPerHour)
         let baseOffsetY = CGFloat(item.lane) * laneHeight
         let offsetY = (isDragging && dragMode == .move) ? baseOffsetY + rowYDelta(for: day) : baseOffsetY
+        let frame = CGRect(x: offsetX, y: offsetY, width: width, height: laneHeight - laneGap)
+        return PositionedBlock(item: item, start: start, end: end, frame: frame, isDragging: isDragging)
+    }
 
-        let content = blockContent(log: log, start: start, end: end, width: width)
-            .frame(width: width, height: laneHeight - laneGap, alignment: .leading)
-            .overlay { if !log.isRunning { cursorZones(width: width) } }
-            .contentShape(Rectangle())
+    private func blockView(_ block: PositionedBlock) -> some View {
+        blockContent(log: block.item.log, width: block.frame.width)
+            .frame(width: block.frame.width, height: block.frame.height, alignment: .leading)
+            .overlay(alignment: .topLeading) {
+                dragSnapOverlay(isDragging: block.isDragging, blockX: block.frame.minX)
+            }
+            .layoutValue(key: TimelineTrackLayout.Origin.self, value: block.frame.origin)
+            .zIndex(block.isDragging ? 1 : 0)
+    }
 
-        if log.isRunning {
-            content
-                .offset(x: offsetX, y: offsetY)
-        } else {
-            content
-                .overlay(alignment: .topLeading) {
-                    dragSnapOverlay(isDragging: isDragging, blockX: offsetX)
-                }
-                .offset(x: offsetX, y: offsetY)
-                .blockPopover(
-                    isPresented: Binding(
-                        get: { popoverLog?.id == log.id },
-                        set: { if !$0 { popoverLog = nil } }
-                    ),
-                    anchorRect: CGRect(
-                        x: offsetX, y: offsetY,
-                        width: width, height: laneHeight - laneGap
-                    ),
-                    log: log, projects: projects,
-                    onSave: { proj, newStart, newEnd, newNotes in
-                        TimeLogEditing.update(
-                            log, project: proj, start: newStart,
-                            end: newEnd, notes: newNotes, in: context
-                        )
+    private func popoverEditor(_ log: TimeLog) -> some View {
+        TimeLogPopoverEditor(
+            log: log, projects: projects,
+            onSave: { proj, newStart, newEnd, newNotes in
+                TimeLogEditing.update(log, project: proj, start: newStart, end: newEnd, notes: newNotes, in: context)
+            },
+            onDelete: { TimeLogEditing.delete($0, in: context) }
+        )
+    }
+
+    private func rowInteraction(_ blocks: [PositionedBlock], day: Date) -> TimelineRowInteraction {
+        TimelineRowInteraction(
+            blocks: blocks.map { block in
+                let log = block.item.log
+                let width = block.frame.width
+                return TimelineRowInteraction.Block(
+                    id: log.id,
+                    frame: block.frame,
+                    resizeEdge: Self.resizeEdgeInset(blockWidth: width, edgeWidth: resizeEdgeWidth),
+                    help: blockHelp(log: log, start: block.start, end: block.end),
+                    edit: log.isRunning ? nil : { popoverLog = log },
+                    drag: { origin, translation in
+                        updateBlockDrag(block.item, day: day, width: width, origin: origin, translation: translation)
                     },
-                    onDelete: { TimeLogEditing.delete($0, in: context) }
+                    endDrag: { commitDrag(for: log) },
+                    delete: { TimeLogEditing.delete(log, in: context) }
                 )
-                .contextMenu {
-                    Button("削除", role: .destructive) {
-                        TimeLogEditing.delete(log, in: context)
-                    }
+            },
+            dragThreshold: dragThreshold,
+            deleteTitle: L10n.string("削除", locale: locale),
+            addTitle: L10n.string("追加", locale: locale),
+            projects: projects.map { project in
+                TimelineRowInteraction.ProjectOption(title: project.name, color: NSColor(project.color)) { offsetX in
+                    let hour = rangeStartHour + Int(offsetX / pointsPerHour)
+                    guard hour < rangeEndHour,
+                          let start = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: day)
+                    else { return }
+                    onAddLog(project, start, start.addingTimeInterval(3600))
                 }
-                .gesture(blockGesture(for: log, offsetX: offsetX, width: width))
-        }
+            }
+        )
     }
 
     @ViewBuilder
@@ -297,7 +332,7 @@ extension MonthTimelineView {
     }
 
     @ViewBuilder
-    func blockContent(log: TimeLog, start: Date, end: Date, width: CGFloat) -> some View {
+    func blockContent(log: TimeLog, width: CGFloat) -> some View {
         let hasNotes = !log.notes.isEmpty
         let dim = dimBlocksWithoutNotes && !hasNotes && !log.isRunning
         let strokeColor: Color = log.isRunning ? .green
@@ -331,60 +366,27 @@ extension MonthTimelineView {
                     .padding(.horizontal, 5)
             }
         }
-        .help(blockHelp(log: log, start: start, end: end))
     }
 }
 
-// MARK: - ドラッグ／タップ（統合ジェスチャー）
+// MARK: - ドラッグ
 
 extension MonthTimelineView {
-    /// ブロック 1 つに付ける唯一のジェスチャー。押下位置で移動／リサイズを判定し、
-    /// 移動量がほぼゼロならタップ（編集シート）として扱う。
-    func blockGesture(for log: TimeLog, offsetX: CGFloat, width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(MonthTimelineView.contentSpace))
-            .onChanged { value in
-                if dragLogID != log.id {
-                    dragLogID = log.id
-                    let blockX = value.startLocation.x - contentPadding - dayGutter - offsetX
-                    dragMode = modeForStart(startX: blockX, width: width)
-                    dragOrigStart = log.startDate
-                    dragOrigEnd = effectiveEnd(of: log)
-                    dragStart = dragOrigStart
-                    dragEnd = dragOrigEnd
-                    dragDayDelta = 0
-                    dragDidMove = false
-                }
-                let moved = abs(value.translation.width) + abs(value.translation.height)
-                if !dragDidMove && moved >= tapSlop {
-                    dragDidMove = true
-                }
-                dragDayDelta = dragMode == .move
-                    ? rowIndex(atY: value.location.y) - rowIndex(atY: value.startLocation.y)
-                    : 0
-                applyDrag(translationWidth: value.translation.width, dayDelta: dragDayDelta)
-            }
-            .onEnded { _ in
-                if !dragDidMove {
-                    dragLogID = nil
-                    popoverLog = log
-                } else {
-                    commitDrag(for: log)
-                }
-            }
-    }
-
-    @ViewBuilder
-    func cursorZones(width: CGFloat) -> some View {
-        let edge = Self.resizeEdgeInset(blockWidth: width, edgeWidth: resizeEdgeWidth)
-        if edge > 0 {
-            HStack(spacing: 0) {
-                Color.clear.frame(width: edge).pointerCursor(.resizeLeftRight)
-                Color.clear.pointerCursor(.pointingHand)
-                Color.clear.frame(width: edge).pointerCursor(.resizeLeftRight)
-            }
-        } else {
-            Color.clear.pointerCursor(.pointingHand)
+    func updateBlockDrag(_ item: LaidOut, day: Date, width: CGFloat, origin: CGPoint, translation: CGSize) {
+        let log = item.log
+        if dragLogID != log.id {
+            dragLogID = log.id
+            dragMode = modeForStart(startX: origin.x, width: width)
+            dragOrigStart = log.startDate
+            dragOrigEnd = effectiveEnd(of: log)
         }
+        if dragMode == .move, let row = dayRows.firstIndex(where: { $0.day == day }) {
+            let startY = rowYStarts[row] + CGFloat(item.lane) * laneHeight + origin.y
+            dragDayDelta = rowIndex(atY: startY + translation.height) - row
+        } else {
+            dragDayDelta = 0
+        }
+        applyDrag(translationWidth: translation.width, dayDelta: dragDayDelta)
     }
 
     func rowYDelta(for day: Date) -> CGFloat {

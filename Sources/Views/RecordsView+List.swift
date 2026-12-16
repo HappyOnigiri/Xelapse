@@ -133,5 +133,6 @@ private struct RowMenuButton<Content: View>: View {
                 .fill(Color.primary.opacity(isHovered ? 0.08 : 0))
         )
         .onHover { isHovered = $0 }
+        .pointingHandCursor()
     }
 }

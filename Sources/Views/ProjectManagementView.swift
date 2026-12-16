@@ -55,6 +55,7 @@ struct ProjectManagementView: View {
                 }
                 .padding(.vertical, 6)
                 .tag(project.id)
+                .pointingHandCursor()
                 .contextMenu {
                     Button("編集") { beginEdit(project) }
                     Button("削除", role: .destructive) { confirmDelete(project) }
@@ -102,6 +103,7 @@ struct ProjectManagementView: View {
                     .foregroundColor(.accentColor)
             }
             .buttonStyle(.plain)
+            .pointingHandCursor()
 
             Spacer()
 
@@ -115,6 +117,7 @@ struct ProjectManagementView: View {
                     }
                     .buttonStyle(.plain)
                     .help("編集")
+                    .pointingHandCursor()
 
                     Button {
                         if let project = selectedProject { confirmDelete(project) }
@@ -124,6 +127,7 @@ struct ProjectManagementView: View {
                     }
                     .buttonStyle(.plain)
                     .help("削除")
+                    .pointingHandCursor()
                 }
             }
         }
@@ -218,6 +222,7 @@ private struct ProjectEditorView: View {
             HStack {
                 Button("キャンセル") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .pointingHandCursor()
                 Spacer()
                 Button("保存") {
                     onSave(name, colorHex)
@@ -225,6 +230,7 @@ private struct ProjectEditorView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
+                .pointingHandCursor()
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -251,6 +257,7 @@ private struct ProjectEditorView: View {
                             colorHex = hex
                         }
                     }
+                    .pointingHandCursor()
             }
         }
         .padding(.vertical, 4)
