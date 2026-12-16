@@ -44,6 +44,7 @@ struct MenuBarProjectRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .pointingHandCursor()
                 .accessibilityLabel(
                     running
                         ? String(
@@ -79,6 +80,7 @@ struct MenuBarProjectRow: View {
                             .fill(Color.primary.opacity(isMenuHovered ? 0.08 : 0))
                     )
                     .onHover { isMenuHovered = $0 }
+                    .pointingHandCursor()
                     .accessibilityLabel(
                         String(
                             format: L10n.string("project.start_menu_accessibility", locale: locale),
@@ -147,5 +149,6 @@ private struct OptionButton: View {
                 .fill(Color.primary.opacity(isHovered ? 0.08 : 0))
         )
         .onHover { isHovered = $0 }
+        .pointingHandCursor()
     }
 }

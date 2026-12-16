@@ -79,6 +79,7 @@ struct RecordsView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+            .pointingHandCursor()
 
             Divider().frame(height: 18)
 
@@ -100,6 +101,7 @@ struct RecordsView: View {
             } label: {
                 Label("記録を追加", systemImage: "plus")
             }
+            .pointingHandCursor()
             .disabled(projects.isEmpty)
             .help(
                 projects.isEmpty
@@ -114,6 +116,7 @@ struct RecordsView: View {
             }
             // 操作部は横に詰まっているため、アイコンのみにして help で補う。
             .labelStyle(.iconOnly)
+            .pointingHandCursor()
             .disabled(!hasNoteCandidates)
             .help(
                 hasNoteCandidates
@@ -134,6 +137,7 @@ struct RecordsView: View {
                 Image(systemName: "chevron.left")
             }
             .help("前の月")
+            .pointingHandCursor()
 
             Text(RecordsView.monthLabel(for: selectedMonth, locale: locale))
                 .font(.headline)
@@ -146,11 +150,13 @@ struct RecordsView: View {
                 Image(systemName: "chevron.right")
             }
             .help("次の月")
+            .pointingHandCursor()
             .disabled(isCurrentMonth)
 
             Button("今月") {
                 selectedMonth = RecordsView.currentMonthStart
             }
+            .pointingHandCursor()
             .disabled(isCurrentMonth)
         }
     }
@@ -166,6 +172,7 @@ struct RecordsView: View {
         .labelsHidden()
         .fixedSize()
         .help("プロジェクトで絞り込む")
+        .pointingHandCursor()
     }
 
     private var zoomControls: some View {
@@ -175,6 +182,7 @@ struct RecordsView: View {
             } label: {
                 Label("縮小", systemImage: "minus")
             }
+            .pointingHandCursor()
             .disabled(timelineZoom <= MonthTimelineView.minPointsPerHour)
 
             Button {
@@ -182,6 +190,7 @@ struct RecordsView: View {
             } label: {
                 Label("拡大", systemImage: "plus")
             }
+            .pointingHandCursor()
             .disabled(timelineZoom >= MonthTimelineView.maxPointsPerHour)
         }
         .buttonStyle(.borderless)
@@ -246,9 +255,11 @@ struct RecordsView: View {
             }
         )
     }
+}
 
-    // MARK: - グルーピング
+// MARK: - グルーピングと月送り
 
+extension RecordsView {
     /// 選択中の月に開始した記録（月＋プロジェクト絞り込み）。
     private var monthLogs: [TimeLog] {
         let range = selectedMonth..<monthEnd

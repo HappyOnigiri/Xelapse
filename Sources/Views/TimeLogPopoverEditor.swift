@@ -38,6 +38,7 @@ struct TimeLogPopoverEditor: View {
                 }
             }
             .labelsHidden()
+            .pointingHandCursor()
 
             HStack(spacing: 6) {
                 TimeInputField(date: $startDate, referenceDate: startDate)
@@ -69,6 +70,7 @@ struct TimeLogPopoverEditor: View {
                     dismiss()
                     onDelete(log)
                 }
+                .pointingHandCursor()
                 Spacer()
                 Button("保存") {
                     if let project = projects.first(where: { $0.id == selectedProjectID }) {
@@ -78,6 +80,7 @@ struct TimeLogPopoverEditor: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
+                .pointingHandCursor()
                 .disabled(selectedProjectID == nil)
             }
         }

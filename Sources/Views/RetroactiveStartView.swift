@@ -59,10 +59,12 @@ struct RetroactiveStartView: View {
             HStack {
                 Button("キャンセル") { onDismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .pointingHandCursor()
                 Spacer()
                 Button("開始", action: start)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
+                    .pointingHandCursor()
                     .disabled(selectedStartDate > Date())
             }
         }

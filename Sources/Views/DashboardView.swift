@@ -54,6 +54,7 @@ struct DashboardView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                .pointingHandCursor()
                 .onChange(of: period) { oldPeriod, newPeriod in
                     if oldPeriod == .month && newPeriod == .year {
                         selectedYear = selectedMonth
@@ -68,6 +69,7 @@ struct DashboardView: View {
                 } label: {
                     Label("CSV 出力", systemImage: "square.and.arrow.up")
                 }
+                .pointingHandCursor()
             }
             if let unit = period.navigationUnit {
                 periodNavigation(unit: unit, report: report)
@@ -102,6 +104,7 @@ struct DashboardView: View {
             }
             .help(previousLabel)
             .accessibilityLabel(previousLabel)
+            .pointingHandCursor()
             Text(periodLabel(for: date, calendar: calendar, isMonth: isMonth))
                 .font(.headline)
                 .monospacedDigit()
@@ -113,8 +116,10 @@ struct DashboardView: View {
             }
             .help(nextLabel)
             .accessibilityLabel(nextLabel)
+            .pointingHandCursor()
             .disabled(start >= latest)
             Button(currentLabel) { selection.wrappedValue = current }
+                .pointingHandCursor()
                 .disabled(start == current)
         }
     }
@@ -142,6 +147,7 @@ struct DashboardView: View {
             Label(projectFilterLabel, systemImage: "line.3.horizontal.decrease.circle")
         }
         .help("表示するプロジェクトを絞り込む")
+        .pointingHandCursor()
     }
 
     /// フィルタメニューのラベル。選択状況に応じて表示を変える。

@@ -24,6 +24,7 @@ struct WorkNoteInputView: View {
                     }
                 }
                 .labelsHidden()
+                .pointingHandCursor()
                 .onChange(of: selectedSuggestion) { _, newValue in
                     if let value = newValue {
                         notes.append(value)
@@ -38,6 +39,7 @@ struct WorkNoteInputView: View {
                 }
                 .buttonStyle(.link)
                 .controlSize(.small)
+                .pointingHandCursor()
             }
 
             HStack {
@@ -45,6 +47,7 @@ struct WorkNoteInputView: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { addCurrentInput() }
                 Button("追加") { addCurrentInput() }
+                    .pointingHandCursor()
                     .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
@@ -59,6 +62,7 @@ struct WorkNoteInputView: View {
                                     .font(.caption)
                             }
                             .buttonStyle(.plain)
+                            .pointingHandCursor()
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)

@@ -34,6 +34,7 @@ struct WorkNoteManagementView: View {
                     }
                 }
                 .labelsHidden()
+                .pointingHandCursor()
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -55,6 +56,7 @@ struct WorkNoteManagementView: View {
                         ForEach(projects) { project in
                             Toggle(project.name, isOn: projectBinding(project.id))
                                 .toggleStyle(.checkbox)
+                                .pointingHandCursor()
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,10 +68,12 @@ struct WorkNoteManagementView: View {
             HStack {
                 Button("キャンセル") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .pointingHandCursor()
                 Spacer()
                 Button("保存") { prepareToSave() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
+                    .pointingHandCursor()
                     .disabled(!canSave)
             }
         }

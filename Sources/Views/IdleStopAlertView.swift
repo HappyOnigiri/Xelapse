@@ -51,6 +51,7 @@ struct IdleStopAlertView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .controlSize(.large)
+                .pointingHandCursor()
 
                 Button("計測を再開") {
                     saveNotesIfNeeded()
@@ -58,6 +59,7 @@ struct IdleStopAlertView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .controlSize(.large)
+                .pointingHandCursor()
             }
             .padding(.top, 4)
         }

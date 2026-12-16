@@ -62,6 +62,7 @@ struct TimeLogEditorView: View {
                     }
                 }
                 .labelsHidden()
+                .pointingHandCursor()
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -114,11 +115,13 @@ struct TimeLogEditorView: View {
             HStack {
                 Button("キャンセル") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .pointingHandCursor()
                 if let log, let onDelete {
                     Button("削除", role: .destructive) {
                         dismiss()
                         onDelete(log)
                     }
+                    .pointingHandCursor()
                 }
                 Spacer()
                 Button("保存") {
@@ -129,6 +132,7 @@ struct TimeLogEditorView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
+                .pointingHandCursor()
                 .disabled(selectedProjectID == nil)
             }
         }
