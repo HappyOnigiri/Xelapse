@@ -186,6 +186,7 @@ struct MonthTimelineView: View {
         let isDraggingRow = row.items.contains { $0.log.id == dragLogID }
         let isToday = Calendar.current.isDateInToday(row.day)
         let blocks = row.items.map { positionedBlock($0, day: row.day) }
+        let editorBlock = blocks.first { $0.item.log.id == popoverLog?.id }
         return HStack(alignment: .top, spacing: 0) {
             Text(MonthTimelineView.dayLabel(for: row.day, locale: locale))
                 .font(.callout)
@@ -210,6 +211,15 @@ struct MonthTimelineView: View {
                 }
             }
             .overlay { rowInteraction(blocks, day: row.day) }
+            .popover(
+                item: Binding(
+                    get: { editorBlock?.item.log },
+                    set: { if $0 == nil && popoverLog?.id == editorBlock?.item.log.id { popoverLog = nil } }
+                ),
+                attachmentAnchor: .rect(.rect(editorBlock?.frame ?? .zero)),
+                arrowEdge: .bottom,
+                content: popoverEditor
+            )
         }
         .zIndex(isDraggingRow ? 1 : 0)
     }
@@ -252,34 +262,23 @@ extension MonthTimelineView {
     }
 
     private func blockView(_ block: PositionedBlock) -> some View {
-        let log = block.item.log
-        let content = blockContent(log: log, width: block.frame.width)
+        blockContent(log: block.item.log, width: block.frame.width)
             .frame(width: block.frame.width, height: block.frame.height, alignment: .leading)
-
-        return Group {
-            if log.isRunning {
-                content
-            } else {
-                content
-                    .overlay(alignment: .topLeading) {
-                        dragSnapOverlay(isDragging: block.isDragging, blockX: block.frame.minX)
-                    }
-                    .blockPopover(
-                        isPresented: Binding(
-                            get: { popoverLog?.id == log.id },
-                            set: { if !$0 && popoverLog?.id == log.id { popoverLog = nil } }
-                        ),
-                        log: log, projects: projects,
-                        onSave: { proj, newStart, newEnd, newNotes in
-                            TimeLogEditing.update(log, project: proj, start: newStart, end: newEnd,
-                                                  notes: newNotes, in: context)
-                        },
-                        onDelete: { TimeLogEditing.delete($0, in: context) }
-                    )
+            .overlay(alignment: .topLeading) {
+                dragSnapOverlay(isDragging: block.isDragging, blockX: block.frame.minX)
             }
-        }
-        .layoutValue(key: TimelineTrackLayout.Origin.self, value: block.frame.origin)
-        .zIndex(block.isDragging ? 1 : 0)
+            .layoutValue(key: TimelineTrackLayout.Origin.self, value: block.frame.origin)
+            .zIndex(block.isDragging ? 1 : 0)
+    }
+
+    private func popoverEditor(_ log: TimeLog) -> some View {
+        TimeLogPopoverEditor(
+            log: log, projects: projects,
+            onSave: { proj, newStart, newEnd, newNotes in
+                TimeLogEditing.update(log, project: proj, start: newStart, end: newEnd, notes: newNotes, in: context)
+            },
+            onDelete: { TimeLogEditing.delete($0, in: context) }
+        )
     }
 
     private func rowInteraction(_ blocks: [PositionedBlock], day: Date) -> TimelineRowInteraction {

@@ -86,19 +86,3 @@ struct TimeLogPopoverEditor: View {
         .onAppear { startFocused = true }
     }
 }
-
-extension View {
-    func blockPopover(
-        isPresented: Binding<Bool>,
-        log: TimeLog, projects: [Project],
-        onSave: @escaping (Project, Date, Date, [String]) -> Void,
-        onDelete: @escaping (TimeLog) -> Void
-    ) -> some View {
-        popover(isPresented: isPresented, arrowEdge: .bottom) {
-            TimeLogPopoverEditor(
-                log: log, projects: projects,
-                onSave: onSave, onDelete: onDelete
-            )
-        }
-    }
-}
