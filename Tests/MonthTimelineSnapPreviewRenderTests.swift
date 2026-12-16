@@ -48,6 +48,26 @@ struct MonthTimelineSnapPreviewRenderTests {
         #expect(abs(CGFloat(minX) - localX) <= 2)
     }
 
+    @Test("トラックはブロックを指定の時刻とレーンに配置する")
+    func trackPlacesBlockAtLayoutOrigin() throws {
+        let size = CGSize(width: 200, height: 56)
+        let origin = CGPoint(x: 96, y: 28)
+        let block = Color.red.frame(width: 24, height: 24)
+        let track = TimelineTrackLayout(size: size) {
+            block.layoutValue(key: TimelineTrackLayout.Origin.self, value: origin)
+        }
+        let reference = block
+            .padding(.leading, origin.x)
+            .padding(.top, origin.y)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+
+        let actualImage = try #require(ImageRenderer(content: track.background(.white)).cgImage)
+        let expectedImage = try #require(ImageRenderer(content: reference.background(.white)).cgImage)
+        let actualPixels = try #require(actualImage.dataProvider?.data)
+        let expectedPixels = try #require(expectedImage.dataProvider?.data)
+        #expect(actualPixels as Data == expectedPixels as Data)
+    }
+
     /// 白背景でない画素が最初に現れる列を返す。チャネル順に依存しないよう全バイトで判定する。
     private static func minColoredColumn(in image: CGImage) -> Int? {
         guard let data = image.dataProvider?.data as Data? else { return nil }

@@ -9,7 +9,7 @@ import SwiftUI
 /// - ブロック中央の横ドラッグ: 開始・終了を一緒に移動。
 /// - ブロック左右端の横ドラッグ: 開始/終了のみリサイズ。端の判定幅は最大 8pt で、
 ///   狭いブロックでは「開始端・中央・終了端」の 3 等分まで縮めて必ずリサイズできるようにする。
-/// - タップ（移動量ほぼゼロ）: 編集シートを開く。
+/// - タップ: 編集ポップオーバーを開く。
 /// - 計測中（`endDate == nil`）のログは読み取り専用（移動・リサイズ・タップすべて無効）。
 struct MonthTimelineView: View {
     /// 表示対象の月（その月の 1 日 0:00）。当月の全日を行として描画するために使う。
@@ -70,8 +70,8 @@ struct MonthTimelineView: View {
     let minBlockWidth: CGFloat = 18
     /// 左右端のリサイズ判定に使う幅（pt）の上限。狭いブロックではブロック幅の 1/3 まで縮む。
     let resizeEdgeWidth: CGFloat = 8
-    /// タップ（編集）とみなす最大移動量（pt）。
-    let tapSlop: CGFloat = 4
+    /// ドラッグとみなす最小移動量（pt）。
+    let dragThreshold: CGFloat = 4
     /// 確定時のスナップ単位（分）。
     @AppStorage(AppSettingsKey.timelineSnapMinutes)
     var snapMinutes: Int = AppSettingsDefault.timelineSnapMinutes
@@ -90,7 +90,6 @@ struct MonthTimelineView: View {
     @State var dragStart: Date = .distantPast
     @State var dragEnd: Date = .distantPast
     @State var dragDayDelta: Int = 0
-    @State var dragDidMove: Bool = false
 
     enum DragMode {
         case move, resizeStart, resizeEnd
@@ -195,18 +194,24 @@ struct MonthTimelineView: View {
                 .fontWeight(isToday ? .bold : .regular)
                 .frame(width: dayGutter, height: laneHeight, alignment: .leading)
 
-            ZStack(alignment: .topLeading) {
-                activeBackground(for: row.day, height: rowHeight)
-                gridlines(height: rowHeight)
+            TimelineTrackLayout(size: CGSize(width: trackWidth, height: rowHeight)) {
                 hourSegments(row: row, rowHeight: rowHeight)
                 ForEach(row.items, id: \.log.id) { item in
                     block(for: item, day: row.day)
                 }
+            }
+            .background(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    activeBackground(for: row.day, height: rowHeight)
+                    gridlines(height: rowHeight)
+                }
+                .allowsHitTesting(false)
+            }
+            .overlay(alignment: .topLeading) {
                 if isToday {
                     nowMarker(height: rowHeight)
                 }
             }
-            .frame(width: trackWidth, height: rowHeight, alignment: .topLeading)
         }
         .zIndex(isDraggingRow ? 1 : 0)
     }
@@ -243,40 +248,38 @@ extension MonthTimelineView {
             .overlay { if !log.isRunning { cursorZones(width: width) } }
             .contentShape(Rectangle())
 
-        if log.isRunning {
-            content
-                .offset(x: offsetX, y: offsetY)
-        } else {
-            content
-                .overlay(alignment: .topLeading) {
-                    dragSnapOverlay(isDragging: isDragging, blockX: offsetX)
-                }
-                .offset(x: offsetX, y: offsetY)
-                .blockPopover(
-                    isPresented: Binding(
-                        get: { popoverLog?.id == log.id },
-                        set: { if !$0 { popoverLog = nil } }
-                    ),
-                    anchorRect: CGRect(
-                        x: offsetX, y: offsetY,
-                        width: width, height: laneHeight - laneGap
-                    ),
-                    log: log, projects: projects,
-                    onSave: { proj, newStart, newEnd, newNotes in
-                        TimeLogEditing.update(
-                            log, project: proj, start: newStart,
-                            end: newEnd, notes: newNotes, in: context
-                        )
-                    },
-                    onDelete: { TimeLogEditing.delete($0, in: context) }
-                )
-                .contextMenu {
-                    Button("削除", role: .destructive) {
-                        TimeLogEditing.delete(log, in: context)
+        Group {
+            if log.isRunning {
+                content
+            } else {
+                content
+                    .overlay(alignment: .topLeading) {
+                        dragSnapOverlay(isDragging: isDragging, blockX: offsetX)
                     }
-                }
-                .gesture(blockGesture(for: log, offsetX: offsetX, width: width))
+                    .blockPopover(
+                        isPresented: Binding(
+                            get: { popoverLog?.id == log.id },
+                            set: { if !$0 && popoverLog?.id == log.id { popoverLog = nil } }
+                        ),
+                        log: log, projects: projects,
+                        onSave: { proj, newStart, newEnd, newNotes in
+                            TimeLogEditing.update(
+                                log, project: proj, start: newStart,
+                                end: newEnd, notes: newNotes, in: context
+                            )
+                        },
+                        onDelete: { TimeLogEditing.delete($0, in: context) }
+                    )
+                    .contextMenu {
+                        Button("削除", role: .destructive) {
+                            TimeLogEditing.delete(log, in: context)
+                        }
+                    }
+                    .gesture(blockGesture(for: log, offsetX: offsetX, width: width))
+            }
         }
+        .layoutValue(key: TimelineTrackLayout.Origin.self, value: CGPoint(x: offsetX, y: offsetY))
+        .zIndex(isDragging ? 2 : 1)
     }
 
     @ViewBuilder
@@ -338,10 +341,9 @@ extension MonthTimelineView {
 // MARK: - ドラッグ／タップ（統合ジェスチャー）
 
 extension MonthTimelineView {
-    /// ブロック 1 つに付ける唯一のジェスチャー。押下位置で移動／リサイズを判定し、
-    /// 移動量がほぼゼロならタップ（編集シート）として扱う。
+    /// 押下位置で移動／リサイズを判定し、ドラッグが成立しなければタップで編集する。
     func blockGesture(for log: TimeLog, offsetX: CGFloat, width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(MonthTimelineView.contentSpace))
+        DragGesture(minimumDistance: dragThreshold, coordinateSpace: .named(MonthTimelineView.contentSpace))
             .onChanged { value in
                 if dragLogID != log.id {
                     dragLogID = log.id
@@ -352,25 +354,14 @@ extension MonthTimelineView {
                     dragStart = dragOrigStart
                     dragEnd = dragOrigEnd
                     dragDayDelta = 0
-                    dragDidMove = false
-                }
-                let moved = abs(value.translation.width) + abs(value.translation.height)
-                if !dragDidMove && moved >= tapSlop {
-                    dragDidMove = true
                 }
                 dragDayDelta = dragMode == .move
                     ? rowIndex(atY: value.location.y) - rowIndex(atY: value.startLocation.y)
                     : 0
                 applyDrag(translationWidth: value.translation.width, dayDelta: dragDayDelta)
             }
-            .onEnded { _ in
-                if !dragDidMove {
-                    dragLogID = nil
-                    popoverLog = log
-                } else {
-                    commitDrag(for: log)
-                }
-            }
+            .onEnded { _ in commitDrag(for: log) }
+            .exclusively(before: TapGesture().onEnded { popoverLog = log })
     }
 
     @ViewBuilder

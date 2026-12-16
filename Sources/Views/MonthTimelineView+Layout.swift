@@ -2,6 +2,27 @@ import AppKit
 import SwiftData
 import SwiftUI
 
+/// 各操作領域を時刻とレーンに対応する位置にレイアウトする。
+struct TimelineTrackLayout: Layout {
+    struct Origin: LayoutValueKey {
+        static let defaultValue = CGPoint.zero
+    }
+
+    let size: CGSize
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let origin = subview[Origin.self]
+            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                          anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+}
+
 // MARK: - 座標変換・表示範囲
 
 extension MonthTimelineView {
@@ -126,7 +147,7 @@ extension MonthTimelineView {
                         }
                     }
                 }
-                .offset(x: xForHour(hour))
+                .layoutValue(key: TimelineTrackLayout.Origin.self, value: CGPoint(x: xForHour(hour), y: 0))
         }
     }
     // MARK: - アクティブ時間背景
