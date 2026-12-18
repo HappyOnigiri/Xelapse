@@ -44,7 +44,7 @@ enum CLIExitCode: Int32, CaseIterable, Sendable {
     var description: String {
         switch self {
         case .success: "Success (including help output)."
-        case .internalError: "Unexpected internal error (for example, the output could not be encoded)."
+        case .internalError: "Unexpected internal error (for example, the output could not be encoded or written)."
         case .usageError: "Invalid arguments. An error and the usage are written to stderr."
         case .storeUnavailable: "The data store was not found or could not be opened read-only."
         }

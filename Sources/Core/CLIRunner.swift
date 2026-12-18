@@ -10,8 +10,7 @@ enum CLIRunner {
     static func run(_ invocation: CLIInvocation, now: Date = Date()) -> CLIExitCode {
         switch invocation {
         case let .help(subcommand):
-            writeStdout(subcommand.map(CLIHelp.subcommand) ?? CLIHelp.general())
-            return .success
+            return writeStdout(Data((subcommand.map(CLIHelp.subcommand) ?? CLIHelp.general()).utf8))
         case let .usageError(error, subcommand):
             writeStderr(CLIHelp.usageError(error, subcommand: subcommand))
             return .usageError
@@ -37,9 +36,9 @@ enum CLIRunner {
             store = opened
         }
 
+        let data: Data
         do {
-            writeStdout(try query(store.context))
-            return .success
+            data = try query(store.context)
         } catch is EncodingError {
             writeStderr("xelapse: error: failed to encode the output\n")
             return .internalError
@@ -47,6 +46,7 @@ enum CLIRunner {
             writeStderr("xelapse: error: failed to read the data store: \(error)\n")
             return .storeUnavailable
         }
+        return writeStdout(data + Data("\n".utf8))
     }
 
     /// 実行する問い合わせ。期間の誤りはストアを開く前に stderr へ伝え、nil を返す。
@@ -152,26 +152,33 @@ enum CLIRunner {
                 output.storeError = "opened the data store but could not read it: \(error)"
             }
         }
+        let data: Data
         do {
-            writeStdout(try CLIJSON.encode(output))
+            data = try CLIJSON.encode(output)
         } catch {
             writeStderr("xelapse: error: failed to encode the output\n")
             return .internalError
         }
+        guard writeStdout(data + Data("\n".utf8)) == .success else { return .internalError }
         return output.storeOpened ? .success : .storeUnavailable
     }
 
     // MARK: - 出力
 
-    private static func writeStdout(_ text: String) {
-        FileHandle.standardOutput.write(Data(text.utf8))
+    /// stdout へ書く。書き込めない場合（閉じたパイプなど）は Objective-C 例外で落ちないよう
+    /// エラーを返す API を使い、stderr に伝えて終了コード 1 にする。
+    private static func writeStdout(_ data: Data) -> CLIExitCode {
+        do {
+            try FileHandle.standardOutput.write(contentsOf: data)
+            return .success
+        } catch {
+            writeStderr("xelapse: error: failed to write the output: \(error)\n")
+            return .internalError
+        }
     }
 
-    private static func writeStdout(_ data: Data) {
-        FileHandle.standardOutput.write(data + Data("\n".utf8))
-    }
-
+    /// stderr へ書く。stderr にも書けない場合は伝える先がないため無視する。
     private static func writeStderr(_ text: String) {
-        FileHandle.standardError.write(Data(text.utf8))
+        try? FileHandle.standardError.write(contentsOf: Data(text.utf8))
     }
 }
