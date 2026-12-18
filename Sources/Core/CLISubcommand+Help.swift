@@ -46,8 +46,11 @@ extension CLISubcommand {
             [
                 "A record stays running until the app closes it. If the app was force-quit, a record can remain "
                     + "open until the next launch. Compare lastHeartbeat with now: while a timer runs, the app "
-                    + "updates lastHeartbeat about every 5 seconds, so a much older value means the app is not "
-                    + "running or not tracking."
+                    + "updates lastHeartbeat about every 5 seconds, so a much older value is a hint that the app "
+                    + "is not running or not tracking.",
+                "Right after a timer starts, lastHeartbeat can still hold an older value until the next update "
+                    + "(about 5 seconds). Do not treat a record as stale only because its startDate is newer than "
+                    + "lastHeartbeat."
             ]
         case .logs:
             [
