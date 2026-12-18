@@ -134,6 +134,12 @@ enum CLIRunner {
             storeExists: FileManager.default.fileExists(atPath: storePath),
             lastHeartbeat: AppSettings().lastHeartbeat
         )
+        // ストアを開く処理がトラップして JSON を出せない場合に備え、解決した場所を先に stderr へ出す。
+        writeStderr(
+            "xelapse doctor: bundleIdentifier=\(output.bundleIdentifier ?? "nil") "
+                + "homeDirectory=\(output.homeDirectory) storePath=\(storePath) "
+                + "storeExists=\(output.storeExists); opening the store read-only\n"
+        )
         switch openStore() {
         case let .failure(error):
             output.storeError = error.message

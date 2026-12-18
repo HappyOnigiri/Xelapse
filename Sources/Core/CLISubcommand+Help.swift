@@ -59,11 +59,12 @@ extension CLISubcommand {
             [
                 "Records that cross the range boundaries are clipped to the range. Running records count up to now.",
                 "A record with several work notes splits its time equally among them, so the note totals add up "
-                    + "to the tracked time."
+                    + "to the tracked time (before rounding to whole seconds)."
             ]
         case .doctor:
             [
-                "Prints the paths and identifiers this process resolved, then tries to open the store read-only.",
+                "Prints the paths and identifiers this process resolved, then tries to open the store read-only. "
+                    + "The same paths are also written to stderr before opening the store.",
                 "Use it to check that the command reads the same sandbox container as the app, including when "
                     + "it is started through a symbolic link. Exits with 3 when the store cannot be opened, after "
                     + "printing the JSON."

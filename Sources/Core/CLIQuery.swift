@@ -72,7 +72,8 @@ enum CLIQuery {
         }
         return CLIReportOutput(
             range: CLIRangeInfo(range, now: now),
-            totalSeconds: CLIJSON.seconds(projectTotals.reduce(0) { $0 + $1.seconds }),
+            // ヘルプどおり、丸めたあとのプロジェクト別合計の和にする。
+            totalSeconds: projects.reduce(0) { $0 + $1.seconds },
             projects: projects,
             notes: noteTotals.map { CLIReportOutput.NoteItem(note: $0.note, seconds: CLIJSON.seconds($0.seconds)) }
         )
