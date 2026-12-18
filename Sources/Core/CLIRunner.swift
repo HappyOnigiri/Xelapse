@@ -164,7 +164,7 @@ enum CLIRunner {
 
     // MARK: - 出力
 
-    /// stdout へ書く。書き込めない場合（閉じたパイプなど）は Objective-C 例外で落ちないよう
+    /// stdout へ書く。書き込めない記述子につながっている場合などに Objective-C 例外で落ちないよう
     /// エラーを返す API を使い、stderr に伝えて終了コード 1 にする。
     private static func writeStdout(_ data: Data) -> CLIExitCode {
         do {
