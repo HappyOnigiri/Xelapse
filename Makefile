@@ -12,6 +12,11 @@ BUILD_DIR := build
 SAMPLE_BUILD_DIR := build-sample
 SCREENSHOT_BUILD_DIR := build-screenshots
 INSTALL_DIR := /Applications
+# 読み取り専用 CLI のリンクを置く場所。
+BIN_DIR ?= $(HOME)/.local/bin
+CLI_NAME := xelapse
+CLI_LINK = $(BIN_DIR)/$(CLI_NAME)
+CLI_TARGET = $(INSTALL_DIR)/$(APP)/Contents/MacOS/$(SCHEME)
 
 .PHONY: ci generate lint build test screenshots sample-build sample-install install clean
 
@@ -67,8 +72,13 @@ sample-install: sample-build
 	cp -R "$(SAMPLE_BUILD_DIR)/Build/Products/Release/$(SAMPLE_APP)" "$(INSTALL_DIR)/"
 	@echo "Installed: $(INSTALL_DIR)/$(SAMPLE_APP)"
 
-## install: Release ビルドして /Applications に配置する（Xcode GUI 不要）
+## install: Release ビルドして /Applications に配置し、CLI のリンクを $(BIN_DIR) に置く（Xcode GUI 不要）
 install: generate
+	@# 同名の通常ファイルは上書きしない。何も変更しないうちに止める。
+	@if [ -e "$(CLI_LINK)" ] && [ ! -L "$(CLI_LINK)" ]; then \
+		echo "Error: $(CLI_LINK) exists and is not a symbolic link. Move it away and run make install again." >&2; \
+		exit 1; \
+	fi
 	xcodebuild build \
 		-project $(PROJECT) -scheme $(SCHEME) \
 		-configuration Release \
@@ -78,6 +88,13 @@ install: generate
 	rm -rf "$(INSTALL_DIR)/$(APP)"
 	cp -R "$(BUILD_DIR)/Build/Products/Release/$(APP)" "$(INSTALL_DIR)/"
 	@echo "Installed: $(INSTALL_DIR)/$(APP)"
+	mkdir -p "$(BIN_DIR)"
+	ln -sfn "$(CLI_TARGET)" "$(CLI_LINK)"
+	@echo "Linked: $(CLI_LINK) -> $(CLI_TARGET)"
+	@case ":$$PATH:" in \
+		*":$(BIN_DIR):"*) ;; \
+		*) echo "Note: $(BIN_DIR) is not in PATH. Add it to PATH to run '$(CLI_NAME)' from a terminal." ;; \
+	esac
 
 ## clean: 生成物を削除
 clean:
