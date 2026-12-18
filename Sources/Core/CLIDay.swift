@@ -38,9 +38,9 @@ struct CLIDay: Equatable, Comparable, Sendable, CustomStringConvertible {
         Calendar.jst.date(from: DateComponents(year: year, month: month, day: day))
     }
 
-    /// 翌日の 0:00（JST）。
+    /// 翌日の 0:00（JST）。夏時間の切り替え日（1948 年など）でも暦日の終端を使い、翌日にはみ出さない。
     var nextStartDate: Date? {
-        startDate.flatMap { Calendar.jst.date(byAdding: .day, value: 1, to: $0) }
+        startDate.flatMap { Calendar.jst.dateInterval(of: .day, for: $0)?.end }
     }
 
     var description: String {

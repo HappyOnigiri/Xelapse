@@ -88,6 +88,18 @@ struct CLIParserTests {
         #expect(CLIDay.parse("") == nil)
     }
 
+    @Test("翌日の境界は夏時間の切り替え日でも翌日の 0:00 になる")
+    func nextStartDateAcrossDaylightSaving() {
+        // 1948-05-02 は日本の夏時間が始まった日で、その日の始まりが 1:00 になる。
+        for (day, next) in [
+            (CLIDay(year: 1948, month: 5, day: 1), CLIDay(year: 1948, month: 5, day: 2)),
+            (CLIDay(year: 1948, month: 5, day: 2), CLIDay(year: 1948, month: 5, day: 3)),
+            (CLIDay(year: 2025, month: 1, day: 10), CLIDay(year: 2025, month: 1, day: 11))
+        ] {
+            #expect(day.nextStartDate == next.startDate, "\(day)")
+        }
+    }
+
     @Test("省略した日付は JST の今日から補う")
     func resolvesDefaults() throws {
         // 2025-01-10 15:30 UTC は JST で 2025-01-11 00:30。
