@@ -168,20 +168,53 @@ struct CLIOutputTests {
         #expect(logObject["isRunning"] as? Bool == true)
     }
 
-    @Test("出力のキーはヘルプのフィールド定義と一致する")
+    /// 出力のキーを、ヘルプのフィールド名と同じ `name` / `name[].child` の形で集める。
+    private func fieldNames(_ object: [String: Any]) -> Set<String> {
+        var names = Set<String>()
+        for (key, value) in object {
+            names.insert(key)
+            if let first = (value as? [[String: Any]])?.first {
+                names.formUnion(first.keys.map { "\(key)[].\($0)" })
+            }
+        }
+        return names
+    }
+
+    @Test("出力のキーは配列の要素と doctor を含めてヘルプのフィールド定義と一致する")
     func keysMatchHelpFields() throws {
-        let range = try CLIDayRangeArguments(from: CLIDay(year: 2025, month: 1, day: 1)).resolve(now: Date()).get()
-        let logs = CLILogsOutput(range: CLIRangeInfo(range, now: Date()), logs: [])
-        let report = CLIReportOutput(range: CLIRangeInfo(range, now: Date()), totalSeconds: 0, projects: [], notes: [])
+        let now = Date()
+        let range = try CLIDayRangeArguments(from: CLIDay(year: 2025, month: 1, day: 1)).resolve(now: now).get()
+        let projects = CLIProjectsOutput(projects: [
+            .init(id: UUID(), name: "A", colorHex: "#FF0000", sortOrder: 0, createdAt: now, isRunning: false)
+        ])
+        let status = CLIStatusOutput(now: now, lastHeartbeat: nil, running: [
+            .init(logID: UUID(), projectID: nil, projectName: nil, colorHex: nil, startDate: now,
+                  elapsedSeconds: 0, notes: [])
+        ])
+        let logs = CLILogsOutput(range: CLIRangeInfo(range, now: now), logs: [
+            .init(id: UUID(), projectID: nil, projectName: nil, startDate: now, endDate: nil,
+                  durationSeconds: 0, secondsInRange: 0, notes: [])
+        ])
+        let report = CLIReportOutput(
+            range: CLIRangeInfo(range, now: now), totalSeconds: 0,
+            projects: [.init(projectID: UUID(), name: "A", colorHex: "#FF0000", seconds: 0)],
+            notes: [.init(note: nil, seconds: 0)]
+        )
+        let doctor = CLIDoctorOutput(
+            executablePath: "", bundlePath: "", bundleIdentifier: nil, homeDirectory: "",
+            sandboxContainerID: nil, storePath: "", storeExists: false, lastHeartbeat: nil
+        )
         let cases: [(CLISubcommand, Data)] = [
+            (.projects, try CLIJSON.encode(projects)),
+            (.status, try CLIJSON.encode(status)),
             (.logs, try CLIJSON.encode(logs)),
             (.report, try CLIJSON.encode(report)),
-            (.status, try CLIJSON.encode(CLIStatusOutput(now: Date(), lastHeartbeat: nil, running: []))),
-            (.projects, try CLIJSON.encode(CLIProjectsOutput(projects: [])))
+            (.doctor, try CLIJSON.encode(doctor))
         ]
+        #expect(cases.map(\.0) == CLISubcommand.allCases)
         for (subcommand, data) in cases {
-            let documented = Set(subcommand.outputFields.map(\.name).filter { !$0.contains(".") })
-            #expect(Set(try object(data).keys) == documented, "\(subcommand)")
+            let documented = Set(subcommand.outputFields.map(\.name))
+            #expect(fieldNames(try object(data)) == documented, "\(subcommand)")
         }
     }
 }
