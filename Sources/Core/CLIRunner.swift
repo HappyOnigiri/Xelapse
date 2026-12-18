@@ -1,0 +1,171 @@
+import Foundation
+import SwiftData
+
+/// CLI の実行。読み取り専用でストアを開き、問い合わせ結果を JSON で stdout に出す。
+///
+/// GUI 起動の前に呼ばれるため、NSApplication・TimerEngine・WorkNoteCatalog には触れない
+/// （計測中ログの終了処理や作業内容カタログの書き込みを走らせない）。
+@MainActor
+enum CLIRunner {
+    static func run(_ invocation: CLIInvocation, now: Date = Date()) -> CLIExitCode {
+        switch invocation {
+        case let .help(subcommand):
+            writeStdout(subcommand.map(CLIHelp.subcommand) ?? CLIHelp.general())
+            return .success
+        case let .usageError(error, subcommand):
+            writeStderr(CLIHelp.usageError(error, subcommand: subcommand))
+            return .usageError
+        case .run(.doctor):
+            return doctor()
+        case let .run(command):
+            return execute(command, now: now)
+        }
+    }
+
+    private typealias Query = @MainActor (ModelContext) throws -> Data
+
+    private static func execute(_ command: CLICommand, now: Date) -> CLIExitCode {
+        if command == .doctor { return doctor() }
+        guard let query = makeQuery(command, now: now) else { return .usageError }
+
+        let store: OpenedStore
+        switch openStore() {
+        case let .failure(error):
+            writeStderr("xelapse: error: \(error.message)\n")
+            return .storeUnavailable
+        case let .success(opened):
+            store = opened
+        }
+
+        do {
+            writeStdout(try query(store.context))
+            return .success
+        } catch is EncodingError {
+            writeStderr("xelapse: error: failed to encode the output\n")
+            return .internalError
+        } catch {
+            writeStderr("xelapse: error: failed to read the data store: \(error)\n")
+            return .storeUnavailable
+        }
+    }
+
+    /// 実行する問い合わせ。期間の誤りはストアを開く前に stderr へ伝え、nil を返す。
+    private static func makeQuery(_ command: CLICommand, now: Date) -> Query? {
+        switch command {
+        case .projects:
+            return { try CLIJSON.encode(CLIQuery.projects(in: $0)) }
+        case .status:
+            let heartbeat = AppSettings().lastHeartbeat
+            return { try CLIJSON.encode(CLIQuery.status(in: $0, now: now, lastHeartbeat: heartbeat)) }
+        case let .logs(arguments):
+            guard let range = resolve(arguments, for: .logs, now: now) else { return nil }
+            return { try CLIJSON.encode(CLIQuery.logs(in: $0, range: range, now: now)) }
+        case let .report(arguments):
+            guard let range = resolve(arguments, for: .report, now: now) else { return nil }
+            return { try CLIJSON.encode(CLIQuery.report(in: $0, range: range, now: now)) }
+        case .doctor:
+            return nil
+        }
+    }
+
+    private static func resolve(
+        _ arguments: CLIDayRangeArguments,
+        for subcommand: CLISubcommand,
+        now: Date
+    ) -> CLIDateRange? {
+        switch arguments.resolve(now: now) {
+        case let .success(range):
+            return range
+        case let .failure(error):
+            writeStderr(CLIHelp.usageError(error, subcommand: subcommand))
+            return nil
+        }
+    }
+
+    // MARK: - ストア
+
+    struct StoreError: Error {
+        let message: String
+    }
+
+    /// Context だけを返すと Container が先に解放されうるため、両方を保持する。
+    struct OpenedStore {
+        let container: ModelContainer
+        let context: ModelContext
+    }
+
+    /// アプリと同じ既定の構成（名前・モデル）を、保存を許さずに使う。
+    static var storeConfiguration: ModelConfiguration {
+        ModelConfiguration(allowsSave: false)
+    }
+
+    /// 読み取り専用でストアを開く。ファイルが無い場合は、開く操作で新しいストアを作らないよう先に失敗させる。
+    static func openStore() -> Result<OpenedStore, StoreError> {
+        let configuration = storeConfiguration
+        let path = configuration.url.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path) else {
+            return .failure(StoreError(
+                message: "data store not found at \(path). Launch Xelapse once, "
+                    + "or run 'xelapse doctor' to check which container this command reads."
+            ))
+        }
+        do {
+            let container = try ModelContainer(for: AppModelSchema.schema, configurations: configuration)
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            return .success(OpenedStore(container: container, context: context))
+        } catch {
+            return .failure(StoreError(message: "cannot open the data store at \(path) read-only: \(error)"))
+        }
+    }
+
+    // MARK: - 診断
+
+    private static func doctor() -> CLIExitCode {
+        let configuration = storeConfiguration
+        let storePath = configuration.url.path(percentEncoded: false)
+        var output = CLIDoctorOutput(
+            executablePath: CommandLine.arguments.first ?? "",
+            bundlePath: Bundle.main.bundlePath,
+            bundleIdentifier: Bundle.main.bundleIdentifier,
+            homeDirectory: NSHomeDirectory(),
+            sandboxContainerID: ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
+            storePath: storePath,
+            storeExists: FileManager.default.fileExists(atPath: storePath),
+            lastHeartbeat: AppSettings().lastHeartbeat
+        )
+        switch openStore() {
+        case let .failure(error):
+            output.storeError = error.message
+        case let .success(store):
+            do {
+                output.projectCount = try store.context.fetchCount(FetchDescriptor<Project>())
+                output.timeLogCount = try store.context.fetchCount(FetchDescriptor<TimeLog>())
+                output.storeOpened = true
+            } catch {
+                output.storeError = "opened the data store but could not read it: \(error)"
+            }
+        }
+        do {
+            writeStdout(try CLIJSON.encode(output))
+        } catch {
+            writeStderr("xelapse: error: failed to encode the output\n")
+            return .internalError
+        }
+        return output.storeOpened ? .success : .storeUnavailable
+    }
+
+    // MARK: - 出力
+
+    private static func writeStdout(_ text: String) {
+        FileHandle.standardOutput.write(Data(text.utf8))
+    }
+
+    private static func writeStdout(_ data: Data) {
+        FileHandle.standardOutput.write(data + Data("\n".utf8))
+    }
+
+    private static func writeStderr(_ text: String) {
+        FileHandle.standardError.write(Data(text.utf8))
+    }
+}
