@@ -48,7 +48,7 @@ cd Xelapse
 make install
 ```
 
-`make install` replaces an existing `/Applications/Xelapse.app` and creates a symbolic link at `~/.local/bin/xelapse` for the command-line interface. Set `BIN_DIR` to use a different directory, for example `make install BIN_DIR=/usr/local/bin`.
+`make install` replaces an existing `/Applications/Xelapse.app` and creates a symbolic link at `~/.local/bin/xelapse` for the command-line interface. Set `BIN_DIR` to use a different directory, for example `make install BIN_DIR="$HOME/bin"`.
 
 ### Command-line interface
 

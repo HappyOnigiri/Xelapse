@@ -48,7 +48,7 @@ cd Xelapse
 make install
 ```
 
-`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのシンボリックリンクを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR=/usr/local/bin` のように `BIN_DIR` を指定してください。
+`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのシンボリックリンクを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR="$HOME/bin"` のように `BIN_DIR` を指定してください。
 
 ### コマンドラインから使う
 

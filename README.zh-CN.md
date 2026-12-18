@@ -48,7 +48,7 @@ cd Xelapse
 make install
 ```
 
-`make install` 会替换 `/Applications/Xelapse.app` 中已有的应用，并在 `~/.local/bin/xelapse` 创建用于命令行的符号链接。如需使用其他目录，请指定 `BIN_DIR`，例如 `make install BIN_DIR=/usr/local/bin`。
+`make install` 会替换 `/Applications/Xelapse.app` 中已有的应用，并在 `~/.local/bin/xelapse` 创建用于命令行的符号链接。如需使用其他目录，请指定 `BIN_DIR`，例如 `make install BIN_DIR="$HOME/bin"`。
 
 ### 命令行界面
 
