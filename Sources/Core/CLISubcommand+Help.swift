@@ -71,8 +71,8 @@ extension CLISubcommand {
                 "Prints the paths and identifiers this process resolved, then tries to open the store read-only. "
                     + "The same paths are also written to stderr before opening the store.",
                 "Use it to check that the command reads the same sandbox container as the app, including when "
-                    + "it is started through a symbolic link. Exits with 3 when the store cannot be opened, after "
-                    + "printing the JSON."
+                    + "it is started through the wrapper script in ~/.local/bin. Exits with 3 when the store cannot be "
+                    + "opened, after printing the JSON."
             ]
         }
     }

@@ -48,18 +48,26 @@ cd Xelapse
 make install
 ```
 
-`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのシンボリックリンクを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR="$HOME/bin"` のように `BIN_DIR` を指定してください。
+`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのラッパースクリプトを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR="$HOME/bin"` のように `BIN_DIR` を指定してください。
 
 ### コマンドラインから使う
 
 アプリ本体は、データを JSON で出力する読み取り専用のコマンドとしても動きます。アプリと同じデータを読み、データを変更せず、計測中のタイマーも止めません。
 
-zip からインストールした場合は、リンクを自分で作成してください。
+zip からインストールした場合は、ラッパースクリプトを自分で作成してください。`rm -f` は既存の `~/.local/bin/xelapse` を先に削除します。Xelapse 以外のファイルがある場合は、事前に別の場所へ移してください。
 
 ```sh
 mkdir -p ~/.local/bin
-ln -s /Applications/Xelapse.app/Contents/MacOS/Xelapse ~/.local/bin/xelapse
+rm -f ~/.local/bin/xelapse
+cat > ~/.local/bin/xelapse <<'EOF'
+#!/bin/sh
+# Xelapse CLI wrapper
+exec "/Applications/Xelapse.app/Contents/MacOS/Xelapse" "$@"
+EOF
+chmod +x ~/.local/bin/xelapse
 ```
+
+シンボリックリンクではなくスクリプトにしてください。リンク経由で起動すると、アプリが自分のバンドル（`Bundle.main`）を見つけられず、アプリの設定を読めません。そのため、`xelapse status` の `lastHeartbeat` が null になります。
 
 | コマンド | 出力 |
 | --- | --- |
