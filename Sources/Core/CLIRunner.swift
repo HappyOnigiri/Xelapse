@@ -24,7 +24,6 @@ enum CLIRunner {
     private typealias Query = @MainActor (ModelContext) throws -> Data
 
     private static func execute(_ command: CLICommand, now: Date) -> CLIExitCode {
-        if command == .doctor { return doctor() }
         guard let query = makeQuery(command, now: now) else { return .usageError }
 
         let store: OpenedStore
@@ -64,7 +63,7 @@ enum CLIRunner {
             guard let range = resolve(arguments, for: .report, now: now) else { return nil }
             return { try CLIJSON.encode(CLIQuery.report(in: $0, range: range, now: now)) }
         case .doctor:
-            return nil
+            preconditionFailure("doctor is handled by run(_:)")
         }
     }
 
