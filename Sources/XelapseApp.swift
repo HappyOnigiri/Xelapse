@@ -1,8 +1,25 @@
 import SwiftData
 import SwiftUI
 
-/// メニューバー常駐のタイムトラッキングアプリのエントリポイント。
+/// 実行ファイルのエントリポイント。
+///
+/// 第 1 引数が CLI のサブコマンドかヘルプの語なら、GUI を起動せず読み取り専用の CLI として終える。
+/// 重複起動ガード・作業内容カタログの書き込み・計測中ログの終了処理（いずれも XelapseApp 側）より
+/// 前で分岐するため、CLI はアプリの状態を変えない。それ以外の引数は従来どおり GUI として起動する。
 @main
+enum XelapseEntry {
+    @MainActor
+    static func main() {
+        // テストホストとして起動された場合は、引数にかかわらず CLI に入らない。
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
+        if !isTestHost, let invocation = CLIParser.parse(Array(CommandLine.arguments.dropFirst())) {
+            exit(CLIRunner.run(invocation).rawValue)
+        }
+        XelapseApp.main()
+    }
+}
+
+/// メニューバー常駐のタイムトラッキングアプリ。
 struct XelapseApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self)
     private var appDelegate
@@ -30,7 +47,7 @@ struct XelapseApp: App {
 
         do {
             container = try ModelContainer(
-                for: Project.self, TimeLog.self, WorkNote.self, ActiveSession.self,
+                for: AppModelSchema.schema,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: isTestHost)
             )
 #if SCREENSHOT_BUILD

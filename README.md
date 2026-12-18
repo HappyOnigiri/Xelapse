@@ -48,7 +48,36 @@ cd Xelapse
 make install
 ```
 
-`make install` replaces an existing `/Applications/Xelapse.app`.
+`make install` replaces an existing `/Applications/Xelapse.app` and creates a small wrapper script at `~/.local/bin/xelapse` for the command-line interface. Set `BIN_DIR` to use a different directory, for example `make install BIN_DIR="$HOME/bin"`.
+
+### Command-line interface
+
+The app binary also works as a read-only command that prints your data as JSON. It reads the same data as the app, never changes it, and does not stop running timers.
+
+If you installed from the zip, create the wrapper script yourself. `rm -f` removes an existing `~/.local/bin/xelapse` first, so move that file away beforehand if it is not from Xelapse.
+
+```sh
+mkdir -p ~/.local/bin
+rm -f ~/.local/bin/xelapse
+cat > ~/.local/bin/xelapse <<'EOF'
+#!/bin/sh
+# Xelapse CLI wrapper
+exec "/Applications/Xelapse.app/Contents/MacOS/Xelapse" "$@"
+EOF
+chmod +x ~/.local/bin/xelapse
+```
+
+Use a script, not a symbolic link: when started through a link, the app cannot find its own bundle (`Bundle.main`) and does not read the app's settings, so `lastHeartbeat` in `xelapse status` comes out as null.
+
+| Command | Output |
+| --- | --- |
+| `xelapse projects` | All projects |
+| `xelapse status` | Running timers and their start times |
+| `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Records in the date range (today by default) |
+| `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Total time per project and per work note |
+| `xelapse doctor` | Which data store the command reads |
+
+Dates are in Japan Standard Time. Run `xelapse help` for output fields, defaults, and exit codes.
 
 ## Contributing
 

@@ -48,7 +48,36 @@ cd Xelapse
 make install
 ```
 
-`make install` は既存の `/Applications/Xelapse.app` を置き換えます。
+`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのラッパースクリプトを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR="$HOME/bin"` のように `BIN_DIR` を指定してください。
+
+### コマンドラインから使う
+
+アプリ本体は、データを JSON で出力する読み取り専用のコマンドとしても動きます。アプリと同じデータを読み、データを変更せず、計測中のタイマーも止めません。
+
+zip からインストールした場合は、ラッパースクリプトを自分で作成してください。`rm -f` は既存の `~/.local/bin/xelapse` を先に削除します。Xelapse 以外のファイルがある場合は、事前に別の場所へ移してください。
+
+```sh
+mkdir -p ~/.local/bin
+rm -f ~/.local/bin/xelapse
+cat > ~/.local/bin/xelapse <<'EOF'
+#!/bin/sh
+# Xelapse CLI wrapper
+exec "/Applications/Xelapse.app/Contents/MacOS/Xelapse" "$@"
+EOF
+chmod +x ~/.local/bin/xelapse
+```
+
+シンボリックリンクではなくスクリプトにしてください。リンク経由で起動すると、アプリが自分のバンドル（`Bundle.main`）を見つけられず、アプリの設定を読めません。そのため、`xelapse status` の `lastHeartbeat` が null になります。
+
+| コマンド | 出力 |
+| --- | --- |
+| `xelapse projects` | すべてのプロジェクト |
+| `xelapse status` | 計測中のタイマーと開始時刻 |
+| `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 期間内の記録（既定は今日） |
+| `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | プロジェクト別・作業内容別の合計時間 |
+| `xelapse doctor` | コマンドが読むデータの場所 |
+
+日付は日本時間です。出力の項目、既定値、終了コードは `xelapse help` で確認できます。
 
 ## コントリビュート
 
