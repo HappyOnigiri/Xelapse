@@ -74,11 +74,13 @@ sample-install: sample-build
 
 ## install: Release ビルドして /Applications に配置し、CLI のリンクを $(BIN_DIR) に置く（Xcode GUI 不要）
 install: generate
-	@# 同名の通常ファイルは上書きしない。ビルドと /Applications への配置より前に止める。
+	@# 同名の通常ファイルは上書きせず、リンクを置くディレクトリを作れない場合も含めて、
+	@# ビルドと /Applications への配置より前に止める。
 	@if [ -e "$(CLI_LINK)" ] && [ ! -L "$(CLI_LINK)" ]; then \
 		echo "Error: $(CLI_LINK) exists and is not a symbolic link. Move it away and run make install again." >&2; \
 		exit 1; \
 	fi
+	mkdir -p "$(BIN_DIR)"
 	xcodebuild build \
 		-project $(PROJECT) -scheme $(SCHEME) \
 		-configuration Release \
@@ -88,7 +90,6 @@ install: generate
 	rm -rf "$(INSTALL_DIR)/$(APP)"
 	cp -R "$(BUILD_DIR)/Build/Products/Release/$(APP)" "$(INSTALL_DIR)/"
 	@echo "Installed: $(INSTALL_DIR)/$(APP)"
-	mkdir -p "$(BIN_DIR)"
 	ln -sfn "$(CLI_TARGET)" "$(CLI_LINK)"
 	@echo "Linked: $(CLI_LINK) -> $(CLI_TARGET)"
 	@case ":$$PATH:" in \
