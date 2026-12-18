@@ -25,6 +25,12 @@ macOS メニューバー常駐タイムトラッカー。SwiftUI, SwiftData, Swi
 - [LoginItemService.swift](Sources/Core/LoginItemService.swift): ログイン自動起動設定
 - [DurationFormatter.swift](Sources/Core/DurationFormatter.swift), [Color+Hex.swift](Sources/Core/Color+Hex.swift): ユーティリティ
 
+## CLI（読み取り専用）
+- エントリ（[XelapseApp.swift](Sources/XelapseApp.swift) の XelapseEntry）で第1引数が既知のサブコマンド・ヘルプ語のときだけ CLI に分岐する。
+- [CLICommand.swift](Sources/Core/CLICommand.swift): サブコマンド定義と引数解析。ヘルプ（[CLIHelp.swift](Sources/Core/CLIHelp.swift)）と出力フィールド（CLISubcommand+Fields.swift）もこの定義から作るので、サブコマンドやオプションはここに足す。
+- [CLIQuery.swift](Sources/Core/CLIQuery.swift): 問い合わせ。書き込み・save() を置かない。
+- [CLIRunner.swift](Sources/Core/CLIRunner.swift): `allowsSave: false` でストアを開いて実行する。テストホストは実アプリと同じコンテナで動くため、テストから呼ばない（問い合わせ層を in-memory でテストする）。
+
 ## Views
 - [MenuBarContentView.swift](Sources/Views/MenuBarContentView.swift): メイン画面(ポップオーバー)
 - [MenuBarIcon.swift](Sources/Views/MenuBarIcon.swift): アイコン/アニメーション

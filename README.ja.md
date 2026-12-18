@@ -48,7 +48,28 @@ cd Xelapse
 make install
 ```
 
-`make install` は既存の `/Applications/Xelapse.app` を置き換えます。
+`make install` は既存の `/Applications/Xelapse.app` を置き換え、コマンドラインから使うためのシンボリックリンクを `~/.local/bin/xelapse` に作成します。別のディレクトリに置く場合は、`make install BIN_DIR=/usr/local/bin` のように `BIN_DIR` を指定してください。
+
+### コマンドラインから使う
+
+アプリ本体は、データを JSON で出力する読み取り専用のコマンドとしても動きます。アプリと同じデータを読み、データを変更せず、計測中のタイマーも止めません。
+
+zip からインストールした場合は、リンクを自分で作成してください。
+
+```sh
+mkdir -p ~/.local/bin
+ln -s /Applications/Xelapse.app/Contents/MacOS/Xelapse ~/.local/bin/xelapse
+```
+
+| コマンド | 出力 |
+| --- | --- |
+| `xelapse projects` | すべてのプロジェクト |
+| `xelapse status` | 計測中のタイマーと開始時刻 |
+| `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 期間内の記録（既定は今日） |
+| `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | プロジェクト別・作業内容別の合計時間 |
+| `xelapse doctor` | コマンドが読むデータの場所 |
+
+日付は日本時間です。出力の項目、既定値、終了コードは `xelapse help` で確認できます。
 
 ## コントリビュート
 

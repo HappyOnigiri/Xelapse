@@ -48,7 +48,28 @@ cd Xelapse
 make install
 ```
 
-`make install` replaces an existing `/Applications/Xelapse.app`.
+`make install` replaces an existing `/Applications/Xelapse.app` and creates a symbolic link at `~/.local/bin/xelapse` for the command-line interface. Set `BIN_DIR` to use a different directory, for example `make install BIN_DIR=/usr/local/bin`.
+
+### Command-line interface
+
+The app binary also works as a read-only command that prints your data as JSON. It reads the same data as the app, never changes it, and does not stop running timers.
+
+If you installed from the zip, create the link yourself:
+
+```sh
+mkdir -p ~/.local/bin
+ln -s /Applications/Xelapse.app/Contents/MacOS/Xelapse ~/.local/bin/xelapse
+```
+
+| Command | Output |
+| --- | --- |
+| `xelapse projects` | All projects |
+| `xelapse status` | Running timers and their start times |
+| `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Records in the date range (today by default) |
+| `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Total time per project and per work note |
+| `xelapse doctor` | Which data store the command reads |
+
+Dates are in Japan Standard Time. Run `xelapse help` for output fields, defaults, and exit codes.
 
 ## Contributing
 

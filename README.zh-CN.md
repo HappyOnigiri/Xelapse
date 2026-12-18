@@ -48,7 +48,28 @@ cd Xelapse
 make install
 ```
 
-`make install` 会替换 `/Applications/Xelapse.app` 中已有的应用。
+`make install` 会替换 `/Applications/Xelapse.app` 中已有的应用，并在 `~/.local/bin/xelapse` 创建用于命令行的符号链接。如需使用其他目录，请指定 `BIN_DIR`，例如 `make install BIN_DIR=/usr/local/bin`。
+
+### 命令行界面
+
+应用本体也可以作为只读命令运行，以 JSON 格式输出数据。它读取与应用相同的数据，不会修改数据，也不会停止正在运行的计时器。
+
+如果是通过 zip 安装的，请自行创建链接：
+
+```sh
+mkdir -p ~/.local/bin
+ln -s /Applications/Xelapse.app/Contents/MacOS/Xelapse ~/.local/bin/xelapse
+```
+
+| 命令 | 输出 |
+| --- | --- |
+| `xelapse projects` | 所有项目 |
+| `xelapse status` | 正在运行的计时器及其开始时间 |
+| `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 日期范围内的记录（默认为今天） |
+| `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 按项目和工作内容统计的总时间 |
+| `xelapse doctor` | 命令读取的数据存储位置 |
+
+日期按日本标准时间解释。运行 `xelapse help` 可查看输出字段、默认值和退出码。
 
 ## 参与贡献
 
