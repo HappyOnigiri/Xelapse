@@ -56,11 +56,11 @@ extension CLISubcommand {
     static let reportFields = [
         CLIField(
             name: "totalSeconds", type: "integer",
-            description: "Sum of projects[].seconds. Excludes records whose project was deleted (projectID null)."
+            description: "Sum of projects[].seconds. Excludes records without a project (projectID null)."
         ),
         CLIField(
             name: "projects", type: "array",
-            description: "Per-project totals, longest first. Records whose project was deleted are not listed."
+            description: "Per-project totals, longest first. Records without a project are not counted."
         ),
         CLIField(name: "projects[].projectID", type: "string", description: "Project UUID."),
         CLIField(name: "projects[].name", type: "string", description: "Project name."),
