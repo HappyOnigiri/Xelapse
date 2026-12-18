@@ -59,7 +59,9 @@ extension CLISubcommand {
             [
                 "Records that cross the range boundaries are clipped to the range. Running records count up to now.",
                 "A record with several work notes splits its time equally among them, so the note totals add up "
-                    + "to the tracked time (before rounding to whole seconds)."
+                    + "to the tracked time (before rounding to whole seconds).",
+                "Records whose project was deleted (projectID is null in logs) are counted in notes but not in "
+                    + "projects or totalSeconds, so totalSeconds can be less than the sum of notes."
             ]
         case .doctor:
             [
