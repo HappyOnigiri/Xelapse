@@ -67,7 +67,7 @@ EOF
 chmod +x ~/.local/bin/xelapse
 ```
 
-Use a script, not a symbolic link: when started through a link, the app cannot find its own bundle (`Bundle.main`) and does not read the app's settings, so `lastHeartbeat` in `xelapse status` comes out as null.
+Use a script, not a symbolic link: when started through a link, the app cannot find its own bundle (`Bundle.main`) and does not read the app's settings, so `lastHeartbeat` in `xelapse status` comes out as null and the header row of `xelapse daily-csv` is not printed correctly.
 
 | Command | Output |
 | --- | --- |

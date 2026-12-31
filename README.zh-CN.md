@@ -67,7 +67,7 @@ EOF
 chmod +x ~/.local/bin/xelapse
 ```
 
-请使用脚本而不是符号链接：通过链接启动时，应用找不到自身的包（`Bundle.main`），也无法读取应用的设置，因此 `xelapse status` 中的 `lastHeartbeat` 会为 null。
+请使用脚本而不是符号链接：通过链接启动时，应用找不到自身的包（`Bundle.main`），也无法读取应用的设置，因此 `xelapse status` 中的 `lastHeartbeat` 会为 null，`xelapse daily-csv` 的标题行也无法正确输出。
 
 | 命令 | 输出 |
 | --- | --- |

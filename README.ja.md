@@ -67,7 +67,7 @@ EOF
 chmod +x ~/.local/bin/xelapse
 ```
 
-シンボリックリンクではなくスクリプトにしてください。リンク経由で起動すると、アプリが自分のバンドル（`Bundle.main`）を見つけられず、アプリの設定を読めません。そのため、`xelapse status` の `lastHeartbeat` が null になります。
+シンボリックリンクではなくスクリプトにしてください。リンク経由で起動すると、アプリが自分のバンドル（`Bundle.main`）を見つけられず、アプリの設定を読めません。そのため、`xelapse status` の `lastHeartbeat` が null になり、`xelapse daily-csv` のヘッダー行も正しく出力されません。
 
 | コマンド | 出力 |
 | --- | --- |
