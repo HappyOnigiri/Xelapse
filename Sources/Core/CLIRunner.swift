@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// CLI の実行。読み取り専用でストアを開き、問い合わせ結果を JSON で stdout に出す。
+/// CLI の実行。読み取り専用でストアを開き、問い合わせ結果を JSON か CSV で stdout に出す。
 ///
 /// GUI 起動の前に呼ばれるため、NSApplication・TimerEngine・WorkNoteCatalog には触れない
 /// （計測中ログの終了処理や作業内容カタログの書き込みを走らせない）。
@@ -21,6 +21,7 @@ enum CLIRunner {
         }
     }
 
+    /// stdout に出す内容を、末尾の改行まで含めて返す。
     private typealias Query = @MainActor (ModelContext) throws -> Data
 
     private static func execute(_ command: CLICommand, now: Date) -> CLIExitCode {
@@ -38,6 +39,10 @@ enum CLIRunner {
         let data: Data
         do {
             data = try query(store.context)
+        } catch let error as CLIUsageError {
+            // プロジェクトの指定の誤りは、ストアを開いて照合するまで分からない。
+            writeStderr(CLIHelp.usageError(error, subcommand: command.subcommand))
+            return .usageError
         } catch is EncodingError {
             writeStderr("xelapse: error: failed to encode the output\n")
             return .internalError
@@ -45,26 +50,39 @@ enum CLIRunner {
             writeStderr("xelapse: error: failed to read the data store: \(error)\n")
             return .storeUnavailable
         }
-        return writeStdout(data + Data("\n".utf8))
+        return writeStdout(data)
     }
 
     /// 実行する問い合わせ。期間の誤りはストアを開く前に stderr へ伝え、nil を返す。
     private static func makeQuery(_ command: CLICommand, now: Date) -> Query? {
         switch command {
         case .projects:
-            return { try CLIJSON.encode(CLIQuery.projects(in: $0)) }
+            return { try encodeLine(CLIQuery.projects(in: $0)) }
         case .status:
             let heartbeat = AppSettings().lastHeartbeat
-            return { try CLIJSON.encode(CLIQuery.status(in: $0, now: now, lastHeartbeat: heartbeat)) }
+            return { try encodeLine(CLIQuery.status(in: $0, now: now, lastHeartbeat: heartbeat)) }
         case let .logs(arguments):
             guard let range = resolve(arguments, for: .logs, now: now) else { return nil }
-            return { try CLIJSON.encode(CLIQuery.logs(in: $0, range: range, now: now)) }
+            return { try encodeLine(CLIQuery.logs(in: $0, range: range, now: now)) }
         case let .report(arguments):
             guard let range = resolve(arguments, for: .report, now: now) else { return nil }
-            return { try CLIJSON.encode(CLIQuery.report(in: $0, range: range, now: now)) }
+            return { try encodeLine(CLIQuery.report(in: $0, range: range, now: now)) }
+        case let .dailyCSV(arguments):
+            guard let range = resolve(arguments.days, for: .dailyCSV, now: now) else { return nil }
+            let locale = AppSettings().displayLanguage.locale
+            // CSV は改行で終わっているため、そのまま出す。
+            return {
+                try Data(CLIQuery.dailyCSV(
+                    in: $0, range: range, project: arguments.project, now: now, locale: locale
+                ).utf8)
+            }
         case .doctor:
             preconditionFailure("doctor is handled by run(_:)")
         }
+    }
+
+    private static func encodeLine<T: Encodable>(_ value: T) throws -> Data {
+        try CLIJSON.encode(value) + Data("\n".utf8)
     }
 
     private static func resolve(
@@ -153,12 +171,12 @@ enum CLIRunner {
         }
         let data: Data
         do {
-            data = try CLIJSON.encode(output)
+            data = try encodeLine(output)
         } catch {
             writeStderr("xelapse: error: failed to encode the output\n")
             return .internalError
         }
-        guard writeStdout(data + Data("\n".utf8)) == .success else { return .internalError }
+        guard writeStdout(data) == .success else { return .internalError }
         return output.storeOpened ? .success : .storeUnavailable
     }
 
