@@ -52,7 +52,7 @@ make install
 
 ### コマンドラインから使う
 
-アプリ本体は、データを JSON で出力する読み取り専用のコマンドとしても動きます。アプリと同じデータを読み、データを変更せず、計測中のタイマーも止めません。
+アプリ本体は、データを JSON（`xelapse daily-csv` は CSV）で出力する読み取り専用のコマンドとしても動きます。アプリと同じデータを読み、データを変更せず、計測中のタイマーも止めません。
 
 zip からインストールした場合は、ラッパースクリプトを自分で作成してください。`rm -f` は既存の `~/.local/bin/xelapse` を先に削除します。Xelapse 以外のファイルがある場合は、事前に別の場所へ移してください。
 
@@ -75,7 +75,10 @@ chmod +x ~/.local/bin/xelapse
 | `xelapse status` | 計測中のタイマーと開始時刻 |
 | `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 期間内の記録（既定は今日） |
 | `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | プロジェクト別・作業内容別の合計時間 |
+| `xelapse daily-csv [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project NAME\|UUID]` | 日付別の稼働時間と作業内容の CSV（ダッシュボードの「日付別 CSV」と同じ内容） |
 | `xelapse doctor` | コマンドが読むデータの場所 |
+
+CSV をファイルに保存するときは、`xelapse daily-csv --from 2025-01-01 --to 2025-01-31 > daily.csv` のように出力をリダイレクトしてください。
 
 日付は日本時間です。出力の項目、既定値、終了コードは `xelapse help` で確認できます。
 
