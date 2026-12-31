@@ -52,7 +52,7 @@ make install
 
 ### Command-line interface
 
-The app binary also works as a read-only command that prints your data as JSON. It reads the same data as the app, never changes it, and does not stop running timers.
+The app binary also works as a read-only command that prints your data as JSON, or as CSV for `xelapse daily-csv`. It reads the same data as the app, never changes it, and does not stop running timers.
 
 If you installed from the zip, create the wrapper script yourself. `rm -f` removes an existing `~/.local/bin/xelapse` first, so move that file away beforehand if it is not from Xelapse.
 
@@ -67,7 +67,7 @@ EOF
 chmod +x ~/.local/bin/xelapse
 ```
 
-Use a script, not a symbolic link: when started through a link, the app cannot find its own bundle (`Bundle.main`) and does not read the app's settings, so `lastHeartbeat` in `xelapse status` comes out as null.
+Use a script, not a symbolic link: when started through a link, the app cannot find its own bundle (`Bundle.main`) and does not read the app's settings, so `lastHeartbeat` in `xelapse status` comes out as null and the header row of `xelapse daily-csv` is not printed correctly.
 
 | Command | Output |
 | --- | --- |
@@ -75,7 +75,10 @@ Use a script, not a symbolic link: when started through a link, the app cannot f
 | `xelapse status` | Running timers and their start times |
 | `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Records in the date range (today by default) |
 | `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | Total time per project and per work note |
+| `xelapse daily-csv [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project NAME\|UUID]` | CSV of tracked hours and work notes per day, the same as **Daily CSV** in the dashboard |
 | `xelapse doctor` | Which data store the command reads |
+
+To save the CSV to a file, redirect the output, for example `xelapse daily-csv --from 2025-01-01 --to 2025-01-31 > daily.csv`.
 
 Dates are in Japan Standard Time. Run `xelapse help` for output fields, defaults, and exit codes.
 

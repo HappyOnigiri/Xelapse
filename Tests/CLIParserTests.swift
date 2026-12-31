@@ -58,6 +58,19 @@ struct CLIParserTests {
         #expect(CLIParser.parse(["logs"]) == .run(.logs(CLIDayRangeArguments())))
     }
 
+    @Test("daily-csv は期間とプロジェクトの指定を解析する")
+    func dailyCSVOptions() {
+        let days = CLIDayRangeArguments(
+            from: CLIDay(year: 2025, month: 1, day: 1),
+            to: CLIDay(year: 2025, month: 1, day: 31)
+        )
+        #expect(CLIParser.parse(["daily-csv"]) == .run(.dailyCSV(CLIDailyCSVArguments())))
+        #expect(CLIParser.parse(["daily-csv", "--from", "2025-01-01", "--to", "2025-01-31", "--project", "A B"])
+            == .run(.dailyCSV(CLIDailyCSVArguments(days: days, project: "A B"))))
+        #expect(CLIParser.parse(["daily-csv", "--project=A=B"])
+            == .run(.dailyCSV(CLIDailyCSVArguments(project: "A=B"))))
+    }
+
     @Test("誤った引数は該当サブコマンドの使い方つきの誤りになる", arguments: [
         ["logs", "--from"],
         ["logs", "--from", "2025-1-1"],
@@ -67,6 +80,12 @@ struct CLIParserTests {
         ["logs", "--from", "2025-01-01", "--from", "2025-01-02"],
         ["logs", "--project", "A"],
         ["logs", "extra"],
+        ["daily-csv", "--project"],
+        ["daily-csv", "--project", ""],
+        ["daily-csv", "--project="],
+        ["daily-csv", "--project", " "],
+        ["daily-csv", "--project", "A", "--project", "B"],
+        ["daily-csv", "--from", "2025-01-02", "--to", "2025-01-01"],
         ["projects", "--from", "2025-01-01"],
         ["status", "now"]
     ])
@@ -168,6 +187,25 @@ struct CLIHelpTests {
     func statusHelpExplainsHeartbeat() {
         let help = CLIHelp.subcommand(.status)
         #expect(help.contains("lastHeartbeat  string|null"))
+    }
+
+    @Test("ヘルプの出力の説明はサブコマンドの出力形式に合わせる")
+    func helpDescribesOutputFormat() {
+        for subcommand in CLISubcommand.allCases {
+            let help = CLIHelp.subcommand(subcommand)
+            let isCSV = subcommand.outputFormat == .csv
+            #expect(help.contains("OUTPUT (CSV") == isCSV, "\(subcommand)")
+            #expect(help.contains("OUTPUT (JSON") != isCSV, "\(subcommand)")
+            #expect(help.contains("whole seconds") != isCSV, "\(subcommand)")
+        }
+        #expect(CLISubcommand.allCases.filter { $0.outputFormat == .csv } == [.dailyCSV])
+        #expect(CLIHelp.general().contains("except for daily-csv"))
+    }
+
+    @Test("daily-csv のヘルプの列は英語のヘッダーと一致する")
+    func dailyCSVHelpMatchesHeader() {
+        let header = CSVExporter.makeDailyWorkCSV(summaries: [], locale: Locale(identifier: "en"))
+        #expect(header == CLISubcommand.dailyCSV.outputFields.map(\.name).joined(separator: ",") + "\n")
     }
 
     @Test("使い方の誤りにはサブコマンドの使い方が付く")

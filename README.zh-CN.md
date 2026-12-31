@@ -52,7 +52,7 @@ make install
 
 ### 命令行界面
 
-应用本体也可以作为只读命令运行，以 JSON 格式输出数据。它读取与应用相同的数据，不会修改数据，也不会停止正在运行的计时器。
+应用本体也可以作为只读命令运行，以 JSON 格式输出数据（`xelapse daily-csv` 输出 CSV）。它读取与应用相同的数据，不会修改数据，也不会停止正在运行的计时器。
 
 如果是通过 zip 安装的，请自行创建包装脚本。`rm -f` 会先删除已有的 `~/.local/bin/xelapse`，如果该文件不是 Xelapse 的，请事先将其移到别处。
 
@@ -67,7 +67,7 @@ EOF
 chmod +x ~/.local/bin/xelapse
 ```
 
-请使用脚本而不是符号链接：通过链接启动时，应用找不到自身的包（`Bundle.main`），也无法读取应用的设置，因此 `xelapse status` 中的 `lastHeartbeat` 会为 null。
+请使用脚本而不是符号链接：通过链接启动时，应用找不到自身的包（`Bundle.main`），也无法读取应用的设置，因此 `xelapse status` 中的 `lastHeartbeat` 会为 null，`xelapse daily-csv` 的标题行也无法正确输出。
 
 | 命令 | 输出 |
 | --- | --- |
@@ -75,7 +75,10 @@ chmod +x ~/.local/bin/xelapse
 | `xelapse status` | 正在运行的计时器及其开始时间 |
 | `xelapse logs [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 日期范围内的记录（默认为今天） |
 | `xelapse report [--from YYYY-MM-DD] [--to YYYY-MM-DD]` | 按项目和工作内容统计的总时间 |
+| `xelapse daily-csv [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project NAME\|UUID]` | 按日期统计的时长和工作内容 CSV（与仪表盘的“按日期导出 CSV”内容相同） |
 | `xelapse doctor` | 命令读取的数据存储位置 |
+
+如需将 CSV 保存为文件，请重定向输出，例如 `xelapse daily-csv --from 2025-01-01 --to 2025-01-31 > daily.csv`。
 
 日期按日本标准时间解释。运行 `xelapse help` 可查看输出字段、默认值和退出码。
 

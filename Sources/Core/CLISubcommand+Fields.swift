@@ -1,6 +1,6 @@
 import Foundation
 
-/// 出力 JSON のフィールド定義（ヘルプ用）。
+/// 出力 JSON のフィールドと出力 CSV の列の定義（ヘルプ用）。
 extension CLISubcommand {
     static let projectsFields = [
         CLIField(name: "projects", type: "array", description: "Projects sorted by sortOrder."),
@@ -72,6 +72,16 @@ extension CLISubcommand {
             description: "Work note. null for records without a work note."
         ),
         CLIField(name: "notes[].seconds", type: "integer", description: "Tracked seconds in the range.")
+    ]
+
+    /// 列名は表示言語が英語のときのヘッダー。
+    static let dailyCSVFields = [
+        CLIField(name: "date", type: "YYYY-MM-DD", description: "Day (JST), in ascending order."),
+        CLIField(name: "duration_hours", type: "decimal", description: "Tracked hours with 2 decimals, e.g. 7.50."),
+        CLIField(
+            name: "notes", type: "string",
+            description: "Work notes of the day without duplicates, joined with commas. Empty if none."
+        )
     ]
 
     static let doctorFields = [

@@ -79,6 +79,60 @@ enum CLIQuery {
         )
     }
 
+    /// 日付別の稼働時間 CSV。画面の「日付別 CSV」と同じ集計・書式を JST で使う。
+    ///
+    /// `project` を省くと、プロジェクトのない記録も含めて全件を合算する。
+    static func dailyCSV(
+        in context: ModelContext,
+        range: CLIDateRange,
+        project: String?,
+        now: Date,
+        locale: Locale
+    ) throws -> String {
+        let projectID = try project.map { try resolveProjectID($0, in: context) }
+        let logs = try context.fetch(FetchDescriptor<TimeLog>())
+            .filter { projectID == nil || $0.project?.id == projectID }
+        let summaries = ReportAggregator.dailyWorkSummaries(logs: logs, in: range.range, now: now, calendar: .jst)
+        return CSVExporter.makeDailyWorkCSV(summaries: summaries, calendar: .jst, locale: locale)
+    }
+
+    /// UUID の一致を優先し、なければ名前の完全一致で探す。
+    /// アプリは同名のプロジェクトを許すため、複数該当するときは候補の UUID を示して誤りにする。
+    /// バックアップの復元で同じ UUID のプロジェクトが複数できていると、記録がどれのものか区別できないため誤りにする。
+    private static func resolveProjectID(_ text: String, in context: ModelContext) throws -> UUID {
+        let projects = try context.fetch(FetchDescriptor<Project>())
+        if let id = UUID(uuidString: text), projects.contains(where: { $0.id == id }) {
+            try requireUniqueID(id, in: projects)
+            return id
+        }
+        let matches = projects.filter { $0.name == text }
+            .sorted { ($0.sortOrder, $0.createdAt) < ($1.sortOrder, $1.createdAt) }
+        guard let match = matches.first else {
+            throw CLIUsageError(
+                message: "no project with the name or UUID '\(text)'; run 'xelapse projects' to list them"
+            )
+        }
+        guard matches.count == 1 else {
+            let candidates = matches.map(\.id.uuidString).joined(separator: ", ")
+            throw CLIUsageError(
+                message: "\(matches.count) projects are named '\(text)'; "
+                    + "pass one of these UUIDs to --project: \(candidates)"
+            )
+        }
+        try requireUniqueID(match.id, in: projects)
+        return match.id
+    }
+
+    private static func requireUniqueID(_ id: UUID, in projects: [Project]) throws {
+        let count = projects.filter { $0.id == id }.count
+        guard count == 1 else {
+            throw CLIUsageError(
+                message: "\(count) projects share the UUID \(id.uuidString), "
+                    + "so their records cannot be told apart"
+            )
+        }
+    }
+
     /// オプショナルに対する #Predicate は SwiftData でトラップし得るため、
     /// TimerEngine と同じく全件取得してメモリ上で絞り込む。
     private static func openLogs(in context: ModelContext) throws -> [TimeLog] {

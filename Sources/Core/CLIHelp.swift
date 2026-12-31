@@ -18,7 +18,7 @@ enum CLIHelp {
             "SUBCOMMANDS"
         ]
         lines += subcommands
-        lines += [""] + commonSection + [""] + exitStatusSection
+        lines += [""] + notesSection(generalOutputNotes) + [""] + exitStatusSection
         lines += ["", "Run 'xelapse help <subcommand>' for its options, output fields, and examples."]
         return lines.joined(separator: "\n") + "\n"
     }
@@ -30,10 +30,17 @@ enum CLIHelp {
         let options = subcommand.options.map { ("\($0.name) \($0.valueName)", $0.description) }
             + [("-h, --help", "Show this help.")]
         lines += table(options)
-        lines += ["", "OUTPUT (JSON object on stdout)"]
+        switch subcommand.outputFormat {
+        case .json: lines += ["", "OUTPUT (JSON object on stdout)"]
+        case .csv: lines += ["", "OUTPUT (CSV with a header row on stdout)"]
+        }
         lines += table(subcommand.outputFields.map { ("\($0.name)  \($0.type)", $0.description) })
         lines += ["", "EXAMPLES"] + subcommand.examples.map { "  " + $0 }
-        lines += [""] + commonSection + [""] + exitStatusSection
+        let outputNotes = switch subcommand.outputFormat {
+        case .json: jsonOutputNotes
+        case .csv: csvOutputNotes
+        }
+        lines += [""] + notesSection(outputNotes) + [""] + exitStatusSection
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -45,14 +52,34 @@ enum CLIHelp {
         return "xelapse: error: \(error.message)\n\(usage)\n\(more)\n"
     }
 
-    private static let commonSection = [
-        "NOTES",
-        "  Read-only: opens the same data store as the Xelapse app without saving, so it never changes data",
-        "  and does not stop running timers. It works whether or not the app is running.",
+    /// どの出力形式にも共通する注意書きに、出力形式の説明を加える。
+    private static func notesSection(_ outputNotes: [String]) -> [String] {
+        [
+            "NOTES",
+            "  Read-only: opens the same data store as the Xelapse app without saving, so it never changes data",
+            "  and does not stop running timers. It works whether or not the app is running.",
+            "  Dates in options are YYYY-MM-DD in Japan Standard Time (Asia/Tokyo), regardless of the Mac's time zone."
+        ] + outputNotes
+    }
+
+    private static let generalOutputNotes = [
+        "  Output is pretty-printed JSON with sorted keys on stdout, except for daily-csv, which prints CSV.",
+        "  Errors go to stderr.",
+        "  Timestamps in JSON are ISO 8601 in JST with seconds precision, e.g. 2025-01-10T09:00:00+09:00.",
+        "  Durations are whole seconds (rounded) in JSON, and hours with 2 decimals in daily-csv."
+    ]
+
+    private static let jsonOutputNotes = [
         "  Output is pretty-printed JSON with sorted keys on stdout. Errors go to stderr.",
-        "  Dates in options are YYYY-MM-DD in Japan Standard Time (Asia/Tokyo), regardless of the Mac's time zone.",
         "  Timestamps in output are ISO 8601 in JST with seconds precision, e.g. 2025-01-10T09:00:00+09:00.",
         "  Durations are whole seconds (rounded)."
+    ]
+
+    private static let csvOutputNotes = [
+        "  Output is UTF-8 CSV without a BOM on stdout. Errors go to stderr.",
+        "  Fields that contain commas, quotes, or line breaks are enclosed in double quotes.",
+        "  A notes field that starts with =, +, -, @, a tab, or a carriage return gets a leading ' so that",
+        "  spreadsheets do not run it as a formula."
     ]
 
     private static var exitStatusSection: [String] {

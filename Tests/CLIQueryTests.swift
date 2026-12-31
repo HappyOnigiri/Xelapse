@@ -139,6 +139,151 @@ struct CLIQueryTests {
     }
 }
 
+// ModelContainer を共有するため、CLIQueryTests の直列実行に含める。
+extension CLIQueryTests {
+    private func dailyCSV(
+        _ context: ModelContext, _ from: String, _ to: String,
+        project: String? = nil, now: Date? = nil, language: String = "en"
+    ) throws -> String {
+        try CLIQuery.dailyCSV(
+            in: context, range: try range(from, to), project: project,
+            now: now ?? jst(2025, 2, 1), locale: Locale(identifier: language)
+        )
+    }
+
+    /// 日またぎ・計測中・プロジェクトなし・作業内容の重複を含むデータ。
+    private func insertDailyLogs(in context: ModelContext) throws -> Project {
+        let projectA = Project(name: "A")
+        let projectB = Project(name: "B", sortOrder: 1)
+        context.insert(projectA)
+        context.insert(projectB)
+        context.insert(TimeLog(project: projectA, startDate: jst(2025, 1, 9, 23), endDate: jst(2025, 1, 10, 1, 30),
+                               notes: ["設計"]))
+        context.insert(TimeLog(project: projectA, startDate: jst(2025, 1, 10, 9), endDate: jst(2025, 1, 10, 10),
+                               notes: ["設計", "実装"]))
+        context.insert(TimeLog(project: projectB, startDate: jst(2025, 1, 10, 11), endDate: jst(2025, 1, 10, 13),
+                               notes: ["会議"]))
+        context.insert(TimeLog(project: nil, startDate: jst(2025, 1, 10, 14), endDate: jst(2025, 1, 10, 14, 15)))
+        context.insert(TimeLog(project: projectA, startDate: jst(2025, 1, 12, 8), notes: ["調査"]))
+        try context.save()
+        return projectA
+    }
+
+    @Test("daily-csv は日またぎを分割し、稼働のない日と計測中の記録も出す")
+    func dailyCSVRows() throws {
+        let context = try TestSupport.makeContext()
+        _ = try insertDailyLogs(in: context)
+        let now = jst(2025, 1, 12, 8, 45)
+
+        let csv = try dailyCSV(context, "2025-01-09", "2025-01-12", now: now)
+        #expect(csv == """
+        date,duration_hours,notes
+        2025-01-09,1.00,設計
+        2025-01-10,4.75,"設計,実装,会議"
+        2025-01-11,0.00,
+        2025-01-12,0.75,調査
+
+        """)
+        #expect(csv.hasSuffix("\n") && !csv.hasSuffix("\n\n"))
+        #expect(!context.hasChanges)
+    }
+
+    @Test("daily-csv は名前と UUID で絞り込み、UUID の一致を名前より優先する")
+    func dailyCSVFiltersByProject() throws {
+        let context = try TestSupport.makeContext()
+        let project = try insertDailyLogs(in: context)
+        // 名前が別のプロジェクトの UUID と同じでも、UUID の一致を採る。
+        context.insert(Project(name: project.id.uuidString, sortOrder: 2))
+        try context.save()
+
+        let expected = "date,duration_hours,notes\n2025-01-10,2.50,\"設計,実装\"\n"
+        for text in ["A", project.id.uuidString, project.id.uuidString.lowercased()] {
+            #expect(try dailyCSV(context, "2025-01-10", "2025-01-10", project: text) == expected, "\(text)")
+        }
+        #expect(!context.hasChanges)
+    }
+
+    @Test("daily-csv は画面の日付別 CSV と一致する", arguments: [false, true])
+    func dailyCSVMatchesDashboard(filtersProject: Bool) throws {
+        let context = try TestSupport.makeContext()
+        let project = try insertDailyLogs(in: context)
+        let now = jst(2025, 1, 12, 8, 45)
+        let report = DashboardReport(
+            logs: try context.fetch(FetchDescriptor<TimeLog>()),
+            projectID: filtersProject ? project.id : nil,
+            period: .month, selectedDate: jst(2025, 1, 1), now: now, calendar: .jst
+        )
+        let expected = CSVExporter.makeDailyWorkCSV(
+            summaries: report.dailyWorkSummaries, calendar: .jst, locale: Locale(identifier: "ja")
+        )
+        let csv = try dailyCSV(
+            context, "2025-01-01", "2025-01-31",
+            project: filtersProject ? "A" : nil, now: now, language: "ja"
+        )
+        #expect(csv == expected)
+        #expect(csv.split(separator: "\n").count == 32)
+    }
+
+    @Test("daily-csv は該当しないプロジェクトを誤りにする")
+    func dailyCSVRejectsUnknownProject() throws {
+        let context = try TestSupport.makeContext()
+        _ = try insertDailyLogs(in: context)
+        // 名前は完全一致で探すため、大文字小文字の違いも該当なしになる。
+        for text in ["a", "None", UUID().uuidString] {
+            let error = #expect(throws: CLIUsageError.self) {
+                try dailyCSV(context, "2025-01-10", "2025-01-10", project: text)
+            }
+            #expect(error?.message.contains("'\(text)'") == true)
+        }
+    }
+
+    @Test("daily-csv は同名のプロジェクトが複数あると候補の UUID を示して誤りにする")
+    func dailyCSVRejectsAmbiguousName() throws {
+        let context = try TestSupport.makeContext()
+        let first = try insertDailyLogs(in: context)
+        let second = Project(name: "A", sortOrder: 2)
+        context.insert(second)
+        try context.save()
+
+        let error = #expect(throws: CLIUsageError.self) {
+            try dailyCSV(context, "2025-01-10", "2025-01-10", project: "A")
+        }
+        #expect(error?.message.contains("\(first.id.uuidString), \(second.id.uuidString)") == true)
+        #expect(try dailyCSV(context, "2025-01-10", "2025-01-10", project: second.id.uuidString)
+            == "date,duration_hours,notes\n2025-01-10,0.00,\n")
+    }
+
+    @Test("daily-csv は同じ UUID のプロジェクトが複数あると、名前と UUID のどちらの指定も誤りにする")
+    func dailyCSVRejectsSharedUUID() throws {
+        let context = try TestSupport.makeContext()
+        let first = try insertDailyLogs(in: context)
+        let second = Project(name: "C", sortOrder: 2)
+        second.id = first.id
+        context.insert(second)
+        try context.save()
+
+        for text in ["A", "C", first.id.uuidString] {
+            let error = #expect(throws: CLIUsageError.self) {
+                try dailyCSV(context, "2025-01-10", "2025-01-10", project: text)
+            }
+            #expect(error?.message.contains("share the UUID \(first.id.uuidString)") == true, "\(text)")
+        }
+        #expect(try dailyCSV(context, "2025-01-10", "2025-01-10", project: "B")
+            == "date,duration_hours,notes\n2025-01-10,2.00,会議\n")
+    }
+
+    @Test("daily-csv のヘッダーは表示言語に合わせる", arguments: [
+        ("en", "date,duration_hours,notes"),
+        ("ja", "日付,稼働時間(H),作業内容"),
+        ("zh-Hans", "日期,时长（小时）,工作内容")
+    ])
+    func dailyCSVHeader(language: String, header: String) throws {
+        let context = try TestSupport.makeContext()
+        #expect(try dailyCSV(context, "2025-01-10", "2025-01-10", language: language)
+            == "\(header)\n2025-01-10,0.00,\n")
+    }
+}
+
 struct CLIOutputTests {
     private func object(_ data: Data) throws -> [String: Any] {
         try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -180,7 +325,7 @@ struct CLIOutputTests {
         return names
     }
 
-    @Test("出力のキーは配列の要素と doctor を含めてヘルプのフィールド定義と一致する")
+    @Test("JSON 出力のキーは配列の要素と doctor を含めてヘルプのフィールド定義と一致する")
     func keysMatchHelpFields() throws {
         let now = Date()
         let range = try CLIDayRangeArguments(from: CLIDay(year: 2025, month: 1, day: 1)).resolve(now: now).get()
@@ -211,7 +356,7 @@ struct CLIOutputTests {
             (.report, try CLIJSON.encode(report)),
             (.doctor, try CLIJSON.encode(doctor))
         ]
-        #expect(cases.map(\.0) == CLISubcommand.allCases)
+        #expect(cases.map(\.0) == CLISubcommand.allCases.filter { $0.outputFormat == .json })
         for (subcommand, data) in cases {
             let documented = Set(subcommand.outputFields.map(\.name))
             #expect(fieldNames(try object(data)) == documented, "\(subcommand)")

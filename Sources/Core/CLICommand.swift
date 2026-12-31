@@ -6,6 +6,7 @@ enum CLISubcommand: String, CaseIterable, Sendable {
     case status
     case logs
     case report
+    case dailyCSV = "daily-csv"
     case doctor
 }
 
@@ -22,7 +23,25 @@ enum CLICommand: Equatable, Sendable {
     case status
     case logs(CLIDayRangeArguments)
     case report(CLIDayRangeArguments)
+    case dailyCSV(CLIDailyCSVArguments)
     case doctor
+
+    var subcommand: CLISubcommand {
+        switch self {
+        case .projects: .projects
+        case .status: .status
+        case .logs: .logs
+        case .report: .report
+        case .dailyCSV: .dailyCSV
+        case .doctor: .doctor
+        }
+    }
+}
+
+/// daily-csv の引数。`project` は名前か UUID の文字列で、どのプロジェクトを指すかはストアを開いた後に決める。
+struct CLIDailyCSVArguments: Equatable, Sendable {
+    var days = CLIDayRangeArguments()
+    var project: String?
 }
 
 /// 引数を解析した結果。CLI ではない引数は `CLIParser.parse` が nil を返す。
@@ -129,14 +148,28 @@ enum CLIParser {
         case .projects: return .run(.projects)
         case .status: return .run(.status)
         case .doctor: return .run(.doctor)
-        case .logs, .report:
-            switch parseDayRange(values) {
-            case let .failure(error):
-                return .usageError(error, subcommand)
-            case let .success(range):
-                return .run(subcommand == .logs ? .logs(range) : .report(range))
-            }
+        case .logs: return makeInvocation(subcommand, parsed: parseDayRange(values).map(CLICommand.logs))
+        case .report: return makeInvocation(subcommand, parsed: parseDayRange(values).map(CLICommand.report))
+        case .dailyCSV: return makeInvocation(subcommand, parsed: parseDailyCSV(values).map(CLICommand.dailyCSV))
         }
+    }
+
+    private static func makeInvocation(
+        _ subcommand: CLISubcommand,
+        parsed: Result<CLICommand, CLIUsageError>
+    ) -> CLIInvocation {
+        switch parsed {
+        case let .failure(error): .usageError(error, subcommand)
+        case let .success(command): .run(command)
+        }
+    }
+
+    private static func parseDailyCSV(_ values: [String: String]) -> Result<CLIDailyCSVArguments, CLIUsageError> {
+        let project = values["--project"]
+        if let project, project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .failure(CLIUsageError(message: "--project requires a project name or UUID"))
+        }
+        return parseDayRange(values).map { CLIDailyCSVArguments(days: $0, project: project) }
     }
 
     private static func parseDayRange(_ values: [String: String]) -> Result<CLIDayRangeArguments, CLIUsageError> {
