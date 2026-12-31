@@ -98,9 +98,11 @@ enum CLIQuery {
 
     /// UUID の一致を優先し、なければ名前の完全一致で探す。
     /// アプリは同名のプロジェクトを許すため、複数該当するときは候補の UUID を示して誤りにする。
+    /// バックアップの復元で同じ UUID のプロジェクトが複数できていると、記録がどれのものか区別できないため誤りにする。
     private static func resolveProjectID(_ text: String, in context: ModelContext) throws -> UUID {
         let projects = try context.fetch(FetchDescriptor<Project>())
         if let id = UUID(uuidString: text), projects.contains(where: { $0.id == id }) {
+            try requireUniqueID(id, in: projects)
             return id
         }
         let matches = projects.filter { $0.name == text }
@@ -117,7 +119,18 @@ enum CLIQuery {
                     + "pass one of these UUIDs to --project: \(candidates)"
             )
         }
+        try requireUniqueID(match.id, in: projects)
         return match.id
+    }
+
+    private static func requireUniqueID(_ id: UUID, in projects: [Project]) throws {
+        let count = projects.filter { $0.id == id }.count
+        guard count == 1 else {
+            throw CLIUsageError(
+                message: "\(count) projects share the UUID \(id.uuidString), "
+                    + "so their records cannot be told apart"
+            )
+        }
     }
 
     /// オプショナルに対する #Predicate は SwiftData でトラップし得るため、

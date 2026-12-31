@@ -253,6 +253,25 @@ extension CLIQueryTests {
             == "date,duration_hours,notes\n2025-01-10,0.00,\n")
     }
 
+    @Test("daily-csv は同じ UUID のプロジェクトが複数あると、名前と UUID のどちらの指定も誤りにする")
+    func dailyCSVRejectsSharedUUID() throws {
+        let context = try TestSupport.makeContext()
+        let first = try insertDailyLogs(in: context)
+        let second = Project(name: "C", sortOrder: 2)
+        second.id = first.id
+        context.insert(second)
+        try context.save()
+
+        for text in ["A", "C", first.id.uuidString] {
+            let error = #expect(throws: CLIUsageError.self) {
+                try dailyCSV(context, "2025-01-10", "2025-01-10", project: text)
+            }
+            #expect(error?.message.contains("share the UUID \(first.id.uuidString)") == true, "\(text)")
+        }
+        #expect(try dailyCSV(context, "2025-01-10", "2025-01-10", project: "B")
+            == "date,duration_hours,notes\n2025-01-10,2.00,会議\n")
+    }
+
     @Test("daily-csv のヘッダーは表示言語に合わせる", arguments: [
         ("en", "date,duration_hours,notes"),
         ("ja", "日付,稼働時間(H),作業内容"),
